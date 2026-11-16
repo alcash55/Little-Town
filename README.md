@@ -53,7 +53,7 @@ CI if the two ever drift apart again. Verified against
 
 `user+` accepts `user`, `moderator`, or `admin`. Admin panel routes require `admin` specifically.
 
-## Key decisions
+## Key design decisions
 
 - **One deployment per clan, not shared-database tenants.** Each deployment
   needs its own Supabase project and JWT secret, so one clan's data and
