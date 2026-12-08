@@ -2,6 +2,8 @@
 
 Research date: October 29, 2026. Audience: Little Town and Diamond Dogs organizers.
 
+Rechecked December 8, 2026: the findings below still hold. Application source and migrations on `dev` are unchanged since the audit. The completion and validation probes were rerun with the same results. External product guides were not rechecked.
+
 ## Finding
 
 The app can run a conventional team bingo. Its larger gap is planning the event and making the organizer's decisions explicit before play. It provides the board, roster, tracking and review machinery, but several rules still live in Discord, the organizer's head, or manual review.
@@ -10,7 +12,7 @@ The first improvements should protect an event's scoring and launch, then reduce
 
 ## What already exists
 
-The source audit covered dev commit `749398560f10b908534c4ee787e4e0a365536ae7`. That dependency release changes package manifests/locks; these application features also exist in the preceding production release.
+The source audit covered dev commit `d1db952b9c05e001f85520ac364b362db5a37fd6`. That dependency release changes package manifests/locks; these application features also exist in the preceding production release.
 
 - Event name, local-time date entry saved as timestamps, board size, team names, and a setup review step.
 - Draft events, manual activation and scheduled auto-activation, automatic ending, early ending, deletion, and board cloning into a new draft.
@@ -20,7 +22,7 @@ The source audit covered dev commit `749398560f10b908534c4ee787e4e0a365536ae7`. 
 - Discord screenshot ingestion, private image storage, review, attribution, rejection and pending indicators. Diamond Dogs' disconnected Discord setup remains an operational follow-up in #194.
 - Team progress, administrator point standings, player XP standings and dependency monitoring.
 
-Evidence: [event setup](https://github.com/alcash55/Little-Town/blob/749398560f10b908534c4ee787e4e0a365536ae7/frontend/src/components/Pages/AdminPanel/BingoDetails/BingoDetails.tsx), [board builder](https://github.com/alcash55/Little-Town/blob/749398560f10b908534c4ee787e4e0a365536ae7/frontend/src/components/Pages/AdminPanel/BoardBuilder/useBoardBuilder.ts), [team drafter](https://github.com/alcash55/Little-Town/blob/749398560f10b908534c4ee787e4e0a365536ae7/frontend/src/components/Pages/AdminPanel/TeamDrafter/useTeamDrafter.ts), and the existing [workflow acceptance report](./redesign-acceptance-2026-10-27.md).
+Evidence: [event setup](https://github.com/alcash55/Little-Town/blob/d1db952b9c05e001f85520ac364b362db5a37fd6/frontend/src/components/Pages/AdminPanel/BingoDetails/BingoDetails.tsx), [board builder](https://github.com/alcash55/Little-Town/blob/d1db952b9c05e001f85520ac364b362db5a37fd6/frontend/src/components/Pages/AdminPanel/BoardBuilder/useBoardBuilder.ts), [team drafter](https://github.com/alcash55/Little-Town/blob/d1db952b9c05e001f85520ac364b362db5a37fd6/frontend/src/components/Pages/AdminPanel/TeamDrafter/useTeamDrafter.ts), and the existing [workflow acceptance report](./redesign-acceptance-2026-10-27.md).
 
 ## Fix first: protect the board and validate launch
 
@@ -30,7 +32,7 @@ More seriously, board saving is available for an active event. The save path rep
 
 Recommendation: add a launch checklist enforced by the API, lock board identity/requirements after launch, and provide a deliberate correction workflow with stable tile IDs, before/after changes and an audit trail. Check tile count, positive type-specific targets, scoring policy, assigned players, snapshots and proof-channel readiness. Make overrides explicit and recorded.
 
-Evidence: [activation route](https://github.com/alcash55/Little-Town/blob/749398560f10b908534c4ee787e4e0a365536ae7/backend/src/routes/admin.ts#L462), [board save](https://github.com/alcash55/Little-Town/blob/749398560f10b908534c4ee787e4e0a365536ae7/backend/src/db/bingos.ts#L199), [replacement SQL](https://github.com/alcash55/Little-Town/blob/749398560f10b908534c4ee787e4e0a365536ae7/backend/supabase/migrations/20260706000000_audit_fixes.sql#L25), and [submission foreign keys](https://github.com/alcash55/Little-Town/blob/749398560f10b908534c4ee787e4e0a365536ae7/backend/supabase/migrations/20260522000000_initial_schema.sql#L52). Other tools document launch checks and layout locks, including [Anvil](https://anvilosrs.com/guide/admin) and [DropTracker](https://www.droptracker.io/docs/events-create).
+Evidence: [activation route](https://github.com/alcash55/Little-Town/blob/d1db952b9c05e001f85520ac364b362db5a37fd6/backend/src/routes/admin.ts#L462), [board save](https://github.com/alcash55/Little-Town/blob/d1db952b9c05e001f85520ac364b362db5a37fd6/backend/src/db/bingos.ts#L199), [replacement SQL](https://github.com/alcash55/Little-Town/blob/d1db952b9c05e001f85520ac364b362db5a37fd6/backend/supabase/migrations/20260706000000_audit_fixes.sql#L25), and [submission foreign keys](https://github.com/alcash55/Little-Town/blob/d1db952b9c05e001f85520ac364b362db5a37fd6/backend/supabase/migrations/20260522000000_initial_schema.sql#L52). Other tools document launch checks and layout locks, including [Anvil](https://anvilosrs.com/guide/admin) and [DropTracker](https://www.droptracker.io/docs/events-create).
 
 ## Define what a tile actually requires
 
@@ -42,7 +44,7 @@ Recommendation: either label Drops as whole-tile manual certification, with revi
 
 The same probe found that the board validation schema accepts missing/negative targets, and the create schema accepts non-date strings. Those are boundary-validation findings, not proof that every such request persists successfully. The database separately rejects negative points. Strengthen validation without describing that existing database protection as absent.
 
-Evidence: [completion engine](https://github.com/alcash55/Little-Town/blob/749398560f10b908534c4ee787e4e0a365536ae7/backend/src/services/completionEngine.ts#L282), [validation](https://github.com/alcash55/Little-Town/blob/749398560f10b908534c4ee787e4e0a365536ae7/backend/src/lib/validation.ts). The probe was a local read-only script that is not in this repository. No database or production requests were made by that probe.
+Evidence: [completion engine](https://github.com/alcash55/Little-Town/blob/d1db952b9c05e001f85520ac364b362db5a37fd6/backend/src/services/completionEngine.ts#L282), [validation](https://github.com/alcash55/Little-Town/blob/d1db952b9c05e001f85520ac364b362db5a37fd6/backend/src/lib/validation.ts). The probe was a local read-only script that is not in this repository. No database or production requests were made by that probe.
 
 ## Store the event's rules and winning condition
 
@@ -52,7 +54,7 @@ Scoring also needs a clear player-facing contract. The engine awards tile points
 
 Recommendation: attach a short rules form/version to each event and publish it before registration closes. Record the victory condition and tiebreaker, and make the member scoreboard use them. Rows, columns, diagonals and blackout bonuses are optional formats; they are not necessary for every OSRS points bingo.
 
-Evidence: [rules](https://github.com/alcash55/Little-Town/blob/749398560f10b908534c4ee787e4e0a365536ae7/frontend/src/components/Pages/BingoRules/BingoRules.tsx#L210), [XP standings](https://github.com/alcash55/Little-Town/blob/749398560f10b908534c4ee787e4e0a365536ae7/frontend/src/components/Pages/BingoScores/BingoScores.tsx#L124), and [event configuration type](https://github.com/alcash55/Little-Town/blob/749398560f10b908534c4ee787e4e0a365536ae7/backend/src/types/index.ts#L29). [OSRSHub's organizer guidance](https://www.osrshub.net/blog/osrs-bingo-rules-drop-verification) covers publishing account, proof and dispute rules.
+Evidence: [rules](https://github.com/alcash55/Little-Town/blob/d1db952b9c05e001f85520ac364b362db5a37fd6/frontend/src/components/Pages/BingoRules/BingoRules.tsx#L210), [XP standings](https://github.com/alcash55/Little-Town/blob/d1db952b9c05e001f85520ac364b362db5a37fd6/frontend/src/components/Pages/BingoScores/BingoScores.tsx#L124), and [event configuration type](https://github.com/alcash55/Little-Town/blob/d1db952b9c05e001f85520ac364b362db5a37fd6/backend/src/types/index.ts#L29). [OSRSHub's organizer guidance](https://www.osrshub.net/blog/osrs-bingo-rules-drop-verification) covers publishing account, proof and dispute rules.
 
 ## Make scheduled boundaries and proof policy explicit
 
@@ -62,7 +64,7 @@ Snapshot refresh stops after the end time, which prevents later gains from drift
 
 Recommendation: show the scheduled and actual start, snapshot completeness and last successful update. Enforce event-window/grace-period rules at submission boundaries, add final-update reminders and a deliberate review/finalize step. Keep proof standards usable for mobile players. Do not promise that screenshots or polling can prove activity more precisely than the available data.
 
-Evidence: [20-minute worker and activation](https://github.com/alcash55/Little-Town/blob/749398560f10b908534c4ee787e4e0a365536ae7/backend/src/services/playerSnapshotCron.ts#L16), [intake status check](https://github.com/alcash55/Little-Town/blob/749398560f10b908534c4ee787e4e0a365536ae7/backend/src/services/discordScreenshots.ts#L117). [Wise Old Man's accuracy guidance](https://docs.wiseoldman.net/guides/how-to-join-a-competition) also requires timely updates and player logouts; tracking is not an exact real-time activity feed.
+Evidence: [20-minute worker and activation](https://github.com/alcash55/Little-Town/blob/d1db952b9c05e001f85520ac364b362db5a37fd6/backend/src/services/playerSnapshotCron.ts#L16), [intake status check](https://github.com/alcash55/Little-Town/blob/d1db952b9c05e001f85520ac364b362db5a37fd6/backend/src/services/discordScreenshots.ts#L117). [Wise Old Man's accuracy guidance](https://docs.wiseoldman.net/guides/how-to-join-a-competition) also requires timely updates and player logouts; tracking is not an exact real-time activity feed.
 
 ## Improve signup and fair team planning
 
@@ -70,7 +72,7 @@ The app has accounts, invitations, RSN registration, captains and manual team dr
 
 Recommendation: add event signup and roster deadlines, a short availability/content questionnaire, and a balance summary that organizers can override. Do not equate high KC with time available this week. Define substitute, withdrawal, transfer and late-alt rules before play so reassignment does not become a scoring argument.
 
-Evidence: [registration schema](https://github.com/alcash55/Little-Town/blob/749398560f10b908534c4ee787e4e0a365536ae7/backend/src/lib/validation.ts#L107), [drafter](https://github.com/alcash55/Little-Town/blob/749398560f10b908534c4ee787e4e0a365536ae7/frontend/src/components/Pages/AdminPanel/TeamDrafter/useTeamDrafter.ts). [Anvil's guide](https://anvilosrs.com/guide/admin) describes signup answers and draft roster locking. These are useful comparators, not evidence that an automatic balancer is mandatory.
+Evidence: [registration schema](https://github.com/alcash55/Little-Town/blob/d1db952b9c05e001f85520ac364b362db5a37fd6/backend/src/lib/validation.ts#L102), [drafter](https://github.com/alcash55/Little-Town/blob/d1db952b9c05e001f85520ac364b362db5a37fd6/frontend/src/components/Pages/AdminPanel/TeamDrafter/useTeamDrafter.ts). [Anvil's guide](https://anvilosrs.com/guide/admin) describes signup answers and draft roster locking. These are useful comparators, not evidence that an automatic balancer is mandatory.
 
 ## Help organizers build an achievable board
 
@@ -80,15 +82,15 @@ Recommendation: add reusable task definitions, import with preview/errors, and b
 
 There are also deliberate UI limits: only 16 or 35 tiles, and 2–5 teams. A 5×5 board, solo event or six-team event cannot be set up through the current form. The backend accepts broader positive sizes in places, so this is a supported UI/workflow limit, not a claim that the database inherently cannot store another size. Only one bingo can be active per instance. Little Town and Diamond Dogs can run independently in their separate deployments, but two simultaneous events in one instance are outside the current model.
 
-Evidence: [size/team choices](https://github.com/alcash55/Little-Town/blob/749398560f10b908534c4ee787e4e0a365536ae7/frontend/src/components/Pages/AdminPanel/BingoDetails/BingoDetails.tsx#L200). Expand formats only if the clan wants them; randomizers, auction drafts, tile races and clan-versus-clan administration are optional extensions.
+Evidence: [size/team choices](https://github.com/alcash55/Little-Town/blob/d1db952b9c05e001f85520ac364b362db5a37fd6/frontend/src/components/Pages/AdminPanel/BingoDetails/BingoDetails.tsx#L200). Expand formats only if the clan wants them; randomizers, auction drafts, tile races and clan-versus-clan administration are optional extensions.
 
 ## Finish the event, preserve results and track prizes
 
-Completed status, post-event review, an administrator event-list API and board cloning exist. The reviewed UI still centers on the active/latest event. There is no dedicated historical-event browser, organizer CSV export, signed-off winner record or prize ledger in the inspected paths. Detailed main-account hiscore history expires five days after completion under the existing retention policy; this does not mean every event record or screenshot is deleted then.
+Completed status, post-event review, an administrator event-list API and board cloning exist. The reviewed UI still centers on the active/latest event. There is no dedicated historical-event browser, organizer CSV export, signed-off winner record or prize ledger in the inspected paths. Detailed hiscore history for main and side accounts expires five days after the event's end date under the existing retention policy; this does not mean every event record or screenshot is deleted then.
 
 Recommendation: preserve final standings and the rules/board version after pending reviews are resolved. Provide a result/evidence export and event history selector. For clans using GP prizes, record buy-ins, donations, split rules and paid/unpaid payouts. Actual GP transfers can stay in game. Skip the ledger if the event has no entry fees or prizes.
 
-Evidence: [event list API and selectors](https://github.com/alcash55/Little-Town/blob/749398560f10b908534c4ee787e4e0a365536ae7/backend/src/db/bingos.ts#L61), [lifecycle and retention](https://github.com/alcash55/Little-Town/blob/749398560f10b908534c4ee787e4e0a365536ae7/backend/src/services/bingoLifecycle.ts), and [DropTracker's published organizer workflow](https://www.droptracker.io/docs/events-create).
+Evidence: [event list API and selectors](https://github.com/alcash55/Little-Town/blob/d1db952b9c05e001f85520ac364b362db5a37fd6/backend/src/db/bingos.ts#L61), [lifecycle and retention](https://github.com/alcash55/Little-Town/blob/d1db952b9c05e001f85520ac364b362db5a37fd6/backend/src/services/bingoLifecycle.ts), and [DropTracker's published organizer workflow](https://www.droptracker.io/docs/events-create).
 
 ## Recommended implementation order
 
