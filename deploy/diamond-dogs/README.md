@@ -1,5 +1,7 @@
 # The Diamond Dogs instance
 
+Live site: https://diamond-dogs-bingo.onrender.com
+
 This is a separate deployment of the same app. It has its own Supabase
 project, accounts, events, storage and session secret. It does not enable
 multiple clans inside one backend. Little Town keeps its existing hosting
@@ -11,18 +13,72 @@ an exact hostname. `RENDER_EXTERNAL_URL` configures both the built API URL
 and the runtime frontend origin. Matching requests use host-only
 `SameSite=Lax; Secure; HttpOnly` cookies.
 
+## Frontend on Cloudflare Pages
+
+A free Render service sleeps after 15 idle minutes. When Render serves the
+SPA, the page itself waits on the wake-up. This optional setup serves the
+frontend as static files from Cloudflare Pages, so Render runs only the API.
+The Pages project does not exist yet. Until it does, Render serves both.
+
+The Pages project in [`pages/`](./pages) builds the Diamond Dogs profile and
+carries one Pages Function, `functions/api/[[path]].ts`. It forwards `/api/*`
+to Render, so the browser stays on the Pages origin. That keeps the session
+cookie first-party and removes CORS, with no custom domain to buy. A Pages
+site and an `onrender.com` API are different sites, so calling the API
+directly from the browser would repeat the third-party cookie failure that
+[#122](../../docs/auth-api-cutover.md) fixed for Little Town.
+
+Pages project settings:
+
+| Setting                        | Value                                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------- |
+| Production branch              | `main`                                                                          |
+| Preview branch deployments     | None                                                                            |
+| Root directory                 | `deploy/diamond-dogs/pages`                                                     |
+| Build command                  | `bash build.sh`                                                                 |
+| Build output directory         | `dist`                                                                          |
+| `BUN_VERSION`                  | `1.3.14`, the version CI and Render use                                         |
+| `VITE_BASEURL`                 | the Pages site's own origin, for example `https://diamond-dogs-bingo.pages.dev` |
+| `API_ORIGIN`                   | the Render origin, for example `https://diamond-dogs-bingo.onrender.com`        |
+| `PROXY_SHARED_SECRET` (secret) | the same 32+ character value as on Render                                       |
+
+Set the variables for Production only. A preview has its own origin, so its
+page cannot call the API through the production origin built into it.
+
+Render needs two matching variables: `PUBLIC_FRONTEND_URL`, the Pages origin,
+and `PROXY_SHARED_SECRET`. `PUBLIC_FRONTEND_URL` switches Render to API-only
+mode. It points invite and recovery links at Pages, allows the Pages origin
+through CORS and skips the frontend build. Leave it unset and Render keeps
+serving the SPA as before, so merging this change alters nothing until you set
+it. In API-only mode the `onrender.com` address stops serving the page.
+
+API-only mode issues the session cookie as `SameSite=None`, not `Lax`. The
+cookie is still first-party to the Pages site, and the API's origin allowlist
+rejects writes from other sites.
+
+`PROXY_SHARED_SECRET` lets the API rate-limit by the visitor's address. Without
+it the whole clan shares the proxy's address and its 10 logins per 15 minutes.
+The Function sends the visitor address from `CF-Connecting-IP` and the secret;
+the API ignores that address unless the secret matches.
+
+The first request after a long idle still waits for Render to wake, because
+the API sleeps. The page and its loader show at once, then the data arrives.
+Pages serves `index.html` for unknown paths, including missing assets, so the
+"missing assets stay 404" check below applies only to the Render-served build.
+
 ## Keep-warm health check
 
-`.github/workflows/diamond-dogs-keep-warm.yml` requests this instance's
-`/api/health` every five minutes and checks for HTTP success and `status: OK`.
-It runs independently of release CI, needs no credentials, and supports manual
-runs from GitHub Actions. Scheduled runs start after the workflow reaches main.
+`.github/workflows/diamond-dogs-keep-warm.yml` is scheduled every five minutes
+and checks `/api/health` for HTTP success and `status: OK`. It runs
+independently of release CI, needs no credentials, and supports manual runs.
 
-This reduces cold starts, but GitHub can delay scheduled runs and disables them
-after 60 days without repository activity. Re-enable the workflow if needed.
-Render restarts can still happen. Its 750 monthly free instance hours are shared
-across the workspace, so keeping this service running uses hours also available
-to the other free services. No paid plan is enabled by this workflow.
+GitHub does not honor that schedule. Between Oct 29 and Nov 3 it ran 26 times,
+a median of six hours apart, so Render still slept between runs. It cannot keep
+the API warm alone. Use an external monitor that requests the health URL every
+five minutes, or a paid Render plan. GitHub also disables scheduled workflows
+after 60 days without repository activity. Render's 750 monthly free instance
+hours are shared across the workspace, so an always-on free service uses hours
+the other free services also need. This workflow enables no paid plan.
 
 ## Prepared database
 

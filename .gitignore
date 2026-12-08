@@ -3,3 +3,7 @@
 .claude/worktrees/
 .playwright-cli/
 /.worktrees/
+
+# Cloudflare Pages build output for the Diamond Dogs frontend
+deploy/diamond-dogs/pages/dist/
+deploy/diamond-dogs/pages/.wrangler/

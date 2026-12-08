@@ -13,6 +13,7 @@ import rateLimit from "express-rate-limit";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { rateLimitKey } from "./middleware/rateLimitKey.js";
 import { loginLimiter } from "./middleware/loginLimiter.js";
+import { trustedProxyClientIp } from "./middleware/trustedProxyClientIp.js";
 import { createRecoveryRoutes } from "./routes/accountRecovery.js";
 import { recoveryBaseUrl } from "./services/accountRecovery.js";
 import authRoutes from "./routes/auth.js";
@@ -42,6 +43,8 @@ import {
 
 const app = express();
 app.set("trust proxy", 1);
+// Before every limiter: they key on req.ip, which this may correct.
+app.use(trustedProxyClientIp(process.env.PROXY_SHARED_SECRET || undefined));
 
 if (process.env.NODE_ENV === "production" && !process.env.FRONTEND_URL) {
   throw new Error("FRONTEND_URL must be set in production");

@@ -187,6 +187,15 @@ jobs:
           VITE_BASEURL: https://diamond-dogs-bingo.onrender.com
         run: bun run build
 
+      - name: Build Diamond Dogs Cloudflare Pages output
+        working-directory: .
+        env:
+          VITE_BASEURL: https://diamond-dogs-bingo.pages.dev
+        run: |
+          bash deploy/diamond-dogs/pages/build.sh
+          test -f deploy/diamond-dogs/pages/dist/index.html
+          test -f deploy/diamond-dogs/pages/dist/_headers
+
   # #76: README.md's Pages table and CLAUDE.md's used to drift apart by
   # hand. CLAUDE.md now just points at the README instead of keeping its
   # own copy, which removes one of the two things that could drift, but
