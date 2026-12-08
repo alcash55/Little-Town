@@ -1,5 +1,7 @@
 # CLAUDE.md — Little-Town
 
+Follow the workspace location policy in `AGENTS.md` when creating worktrees or task artifacts.
+
 Little-Town is a full-stack OSRS Bingo Competition tracker.
 
 **Versions go stale fast — read `frontend/package.json` / `backend/package.json` for exact versions rather than trusting a table here.** The notes below cover things you can't infer from package.json.
