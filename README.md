@@ -84,4 +84,6 @@ the full script list.
 
 ## Links
 
+- **Little Town:** https://littletown.gay
+- **The Diamond Dogs:** https://diamond-dogs-bingo.onrender.com, a separate deployment with its own API and database ([deployment notes](deploy/diamond-dogs/README.md))
 - **OSRS Bingo explained:** https://www.youtube.com/watch?v=MF6LjbPVFtA

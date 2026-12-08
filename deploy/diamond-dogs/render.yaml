@@ -25,6 +25,12 @@ services:
         sync: false
       - key: JWT_SECRET
         generateValue: true
+      # Set both to move the frontend to Cloudflare Pages. Leave PUBLIC_FRONTEND_URL
+      # empty to keep serving the SPA from this service.
+      - key: PUBLIC_FRONTEND_URL
+        sync: false
+      - key: PROXY_SHARED_SECRET
+        sync: false
       - key: JWT_EXPIRES_IN
         value: 24h
       - key: DISCORD_ENABLED

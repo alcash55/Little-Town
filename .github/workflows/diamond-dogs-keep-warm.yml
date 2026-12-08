@@ -3,7 +3,9 @@ name: Keep Diamond Dogs warm
 on:
   schedule:
     # Every five minutes, away from the busy start of each hour.
-    # GitHub schedules can be delayed and disable after 60 days of inactivity.
+    # GitHub runs this hours apart in practice (median six), so it cannot hold
+    # a free Render service awake alone. See deploy/diamond-dogs/README.md.
+    # Schedules also disable after 60 days of inactivity.
     - cron: "3-59/5 * * * *"
   workflow_dispatch:
 
