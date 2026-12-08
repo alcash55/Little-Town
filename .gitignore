@@ -2,3 +2,7 @@
 # Agent worktrees (never commit)
 .claude/worktrees/
 .playwright-cli/
+
+# Cloudflare Pages build output for the Diamond Dogs frontend
+deploy/diamond-dogs/pages/dist/
+deploy/diamond-dogs/pages/.wrangler/

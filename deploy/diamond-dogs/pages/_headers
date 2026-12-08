@@ -1,0 +1,11 @@
+# Same policy the Render-served build gets from helmet in
+# backend/src/config/frontend.ts. API responses carry their own headers.
+/*
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; font-src 'self' https: data:; form-action 'self'; frame-ancestors 'self'; img-src 'self' data: https:; object-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self' https: 'unsafe-inline'; connect-src 'self' https://prices.runescape.wiki; upgrade-insecure-requests
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Cross-Origin-Opener-Policy: same-origin
+
+# No long-lived Cache-Control for /assets/*. Pages answers a missing asset with
+# index.html and would apply that rule to it, so a browser could keep HTML
+# cached under a script URL.
