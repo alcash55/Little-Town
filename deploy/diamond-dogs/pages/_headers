@@ -6,5 +6,6 @@
   Referrer-Policy: no-referrer
   Cross-Origin-Opener-Policy: same-origin
 
-/assets/*
-  Cache-Control: public, max-age=31536000, immutable
+# No long-lived Cache-Control for /assets/*. Pages answers a missing asset with
+# index.html and would apply that rule to it, so a browser could keep HTML
+# cached under a script URL.

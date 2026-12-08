@@ -32,19 +32,29 @@ Pages project settings:
 
 | Setting                        | Value                                                                           |
 | ------------------------------ | ------------------------------------------------------------------------------- |
+| Production branch              | `main`                                                                          |
+| Preview branch deployments     | None                                                                            |
 | Root directory                 | `deploy/diamond-dogs/pages`                                                     |
 | Build command                  | `bash build.sh`                                                                 |
 | Build output directory         | `dist`                                                                          |
+| `BUN_VERSION`                  | `1.3.14`, the version CI and Render use                                         |
 | `VITE_BASEURL`                 | the Pages site's own origin, for example `https://diamond-dogs-bingo.pages.dev` |
 | `API_ORIGIN`                   | the Render origin, for example `https://diamond-dogs-bingo.onrender.com`        |
 | `PROXY_SHARED_SECRET` (secret) | the same 32+ character value as on Render                                       |
 
-Set `VITE_BASEURL` for both Production and Preview. Render needs two matching
-variables: `PUBLIC_FRONTEND_URL`, the Pages origin, and `PROXY_SHARED_SECRET`.
-`PUBLIC_FRONTEND_URL` switches Render to API-only mode. It points invite and
-recovery links at Pages, allows the Pages origin through CORS and skips the
-frontend build. Leave it unset and Render keeps serving the SPA as before, so
-merging this change alters nothing until you set it.
+Set the variables for Production only. A preview has its own origin, so its
+page cannot call the API through the production origin built into it.
+
+Render needs two matching variables: `PUBLIC_FRONTEND_URL`, the Pages origin,
+and `PROXY_SHARED_SECRET`. `PUBLIC_FRONTEND_URL` switches Render to API-only
+mode. It points invite and recovery links at Pages, allows the Pages origin
+through CORS and skips the frontend build. Leave it unset and Render keeps
+serving the SPA as before, so merging this change alters nothing until you set
+it. In API-only mode the `onrender.com` address stops serving the page.
+
+API-only mode issues the session cookie as `SameSite=None`, not `Lax`. The
+cookie is still first-party to the Pages site, and the API's origin allowlist
+rejects writes from other sites.
 
 `PROXY_SHARED_SECRET` lets the API rate-limit by the visitor's address. Without
 it the whole clan shares the proxy's address and its 10 logins per 15 minutes.
