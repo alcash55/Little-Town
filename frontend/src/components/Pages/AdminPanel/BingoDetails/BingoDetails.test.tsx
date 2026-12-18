@@ -151,8 +151,15 @@ describe('event date picker integration', () => {
     await screen.findByDisplayValue('Picker regression');
     const dates = screen.getAllByRole('group', { name: /^(Start|End)/ });
     expect(dates).toHaveLength(2);
-    expect(within(dates[0]).getByRole('spinbutton', { name: 'Day' }).textContent).toBe('10');
-    expect(within(dates[1]).getByRole('spinbutton', { name: 'Day' }).textContent).toBe('20');
+    // The picker shows local time, so the expected day depends on the runner's
+    // timezone: 18:45Z on the 20th is already the 21st from UTC+5:15 eastward.
+    const localDay = (iso: string) => String(new Date(iso).getDate());
+    expect(within(dates[0]).getByRole('spinbutton', { name: 'Day' }).textContent).toBe(
+      localDay(fixture.startDate),
+    );
+    expect(within(dates[1]).getByRole('spinbutton', { name: 'Day' }).textContent).toBe(
+      localDay(fixture.endDate),
+    );
     for (const group of dates) {
       expect(group.getAttribute('aria-invalid')).not.toBe('true');
       expect(group.querySelector('input')?.required).toBe(true);
