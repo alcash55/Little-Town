@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import {
   Alert,
   Button,
@@ -33,7 +34,7 @@ export function EndBingoDialog({
   error,
   onClose,
   onConfirm,
-}: EndBingoDialogProps) {
+}: EndBingoDialogProps): ReactElement {
   return (
     <Dialog
       open={open}

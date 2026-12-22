@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { alpha } from '@mui/material/styles';
 import {
   Alert,
@@ -11,7 +12,7 @@ import {
 import SyncIcon from '@mui/icons-material/Sync';
 import { appColors } from '../../../../layout/Theme';
 import { textPrimary, textSecondary } from '../TeamDrafter/teamDrafterStyles';
-import { MaintenanceJob, MaintenanceJobResult } from './useMaintenance';
+import type { MaintenanceJob, MaintenanceJobResult } from './useMaintenance';
 
 const fmt = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -36,6 +37,54 @@ export type MaintenanceJobCardProps = {
   disabledReason?: string;
 };
 
+function RunButton({
+  running,
+  disabled,
+  onRun,
+}: {
+  running: boolean;
+  disabled: boolean;
+  onRun: () => void;
+}): ReactElement {
+  return (
+    <Button
+      variant="outlined"
+      disabled={disabled}
+      onClick={onRun}
+      aria-busy={running}
+      startIcon={running ? <CircularProgress size={16} sx={{ color: 'inherit' }} /> : <SyncIcon />}
+      sx={{
+        color: appColors.accent,
+        borderColor: appColors.accent,
+        '&:hover': {
+          borderColor: appColors.accent,
+          bgcolor: alpha(appColors.accent, 0.08),
+        },
+        ...disabledOutlinedSx,
+      }}
+    >
+      {running ? 'Running…' : 'Run'}
+    </Button>
+  );
+}
+
+function ResultAlert({
+  result,
+  onDismiss,
+}: {
+  result: MaintenanceJobResult;
+  onDismiss: () => void;
+}): ReactElement {
+  return (
+    <Alert severity={result.status === 'success' ? 'success' : 'error'} onClose={onDismiss}>
+      <Typography variant="body2">{result.message}</Typography>
+      <Typography variant="caption" sx={{ display: 'block', opacity: 0.8, mt: 0.25 }}>
+        {fmt(result.at)}
+      </Typography>
+    </Alert>
+  );
+}
+
 export function MaintenanceJobCard({
   job,
   running,
@@ -43,9 +92,7 @@ export function MaintenanceJobCard({
   onRun,
   onDismissResult,
   disabledReason,
-}: MaintenanceJobCardProps) {
-  const isDisabled = running || !!disabledReason;
-
+}: MaintenanceJobCardProps): ReactElement {
   return (
     <Card sx={{ width: '100%', maxWidth: 420, display: 'flex', flexDirection: 'column' }}>
       <CardContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, flexGrow: 1 }}>
@@ -58,40 +105,11 @@ export function MaintenanceJobCard({
 
         <Tooltip title={disabledReason ?? ''} disableHoverListener={!disabledReason} arrow>
           <span style={{ alignSelf: 'flex-start' }}>
-            <Button
-              variant="outlined"
-              disabled={isDisabled}
-              onClick={onRun}
-              aria-busy={running}
-              startIcon={
-                running ? <CircularProgress size={16} sx={{ color: 'inherit' }} /> : <SyncIcon />
-              }
-              sx={{
-                color: appColors.accent,
-                borderColor: appColors.accent,
-                '&:hover': {
-                  borderColor: appColors.accent,
-                  bgcolor: alpha(appColors.accent, 0.08),
-                },
-                ...disabledOutlinedSx,
-              }}
-            >
-              {running ? 'Running…' : 'Run'}
-            </Button>
+            <RunButton running={running} disabled={running || !!disabledReason} onRun={onRun} />
           </span>
         </Tooltip>
 
-        {result && (
-          <Alert
-            severity={result.status === 'success' ? 'success' : 'error'}
-            onClose={onDismissResult}
-          >
-            <Typography variant="body2">{result.message}</Typography>
-            <Typography variant="caption" sx={{ display: 'block', opacity: 0.8, mt: 0.25 }}>
-              {fmt(result.at)}
-            </Typography>
-          </Alert>
-        )}
+        {result && <ResultAlert result={result} onDismiss={onDismissResult} />}
       </CardContent>
     </Card>
   );

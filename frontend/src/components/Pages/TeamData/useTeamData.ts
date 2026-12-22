@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { fetchWithAuth } from '../../../utils/fetchWithAuth';
+import { getApiOrigin } from '../../../utils/getApiOrigin';
 
-const BASE_URL = `${import.meta.env.VITE_BASEURL || 'http://localhost:8081'}/api/bingo`;
+const BASE_URL = `${getApiOrigin()}/api/bingo`;
 
 export type TileInfo = {
   task: string;
@@ -33,34 +34,67 @@ export type MyTeamDataResponse = {
   players: PlayerRow[];
 };
 
-export const useTeamData = () => {
+export interface UseTeamDataResult {
+  data: MyTeamDataResponse | null;
+  loading: boolean;
+  error: string | null;
+  lastUpdated: Date | null;
+  refresh: () => Promise<void>;
+}
+
+interface TeamDataEnvelope {
+  data?: MyTeamDataResponse | null;
+  error?: string;
+}
+
+type TeamDataResult =
+  { kind: 'loaded'; data: MyTeamDataResponse | null } | { kind: 'failed'; message: string };
+
+/** Never rejects: failures come back as `failed` so callers apply state in one place. */
+async function loadTeamData(): Promise<TeamDataResult> {
+  try {
+    const res = await fetchWithAuth(`${BASE_URL}/my-team-data`);
+    const json: TeamDataEnvelope = await res.json().catch(() => ({}));
+    if (!res.ok) return { kind: 'failed', message: json.error ?? res.statusText };
+    return { kind: 'loaded', data: json.data ?? null };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Failed to load team data.';
+    return { kind: 'failed', message };
+  }
+}
+
+export function useTeamData(): UseTeamDataResult {
   const [data, setData] = useState<MyTeamDataResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
-  const fetchTeamData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetchWithAuth(`${BASE_URL}/my-team-data`);
-      if (!res.ok) {
-        const json = await res.json().catch(() => ({}));
-        throw new Error(json.error ?? res.statusText);
-      }
-      const json = await res.json();
-      setData(json.data ?? null);
+  const applyResult = useCallback((result: TeamDataResult) => {
+    if (result.kind === 'loaded') {
+      setData(result.data);
       setLastUpdated(new Date());
-    } catch (e: any) {
-      setError(e.message ?? 'Failed to load team data.');
-    } finally {
-      setLoading(false);
+    } else {
+      setError(result.message);
     }
+    setLoading(false);
   }, []);
 
-  useEffect(() => {
-    fetchTeamData();
-  }, [fetchTeamData]);
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    applyResult(await loadTeamData());
+  }, [applyResult]);
 
-  return { data, loading, error, lastUpdated, refresh: fetchTeamData };
-};
+  // `loading` starts true, so the first load has no state to reset before it settles.
+  useEffect(() => {
+    let active = true;
+    void loadTeamData().then((result) => {
+      if (active) applyResult(result);
+    });
+    return () => {
+      active = false;
+    };
+  }, [applyResult]);
+
+  return { data, loading, error, lastUpdated, refresh };
+}

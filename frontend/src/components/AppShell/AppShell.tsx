@@ -1,38 +1,22 @@
 import { Box, useMediaQuery, useTheme } from '@mui/material';
-import { useLocation, useMatch, Outlet } from 'react-router-dom';
-import { useState, useEffect, useRef } from 'react';
+import { useMatch, Outlet } from 'react-router-dom';
 import { useLoginModal } from '../LoginModal/useLoginModal';
 import { useSidebar } from './InternalComponent/SideBar/useSidebar';
 import { Bar, SideBar } from './InternalComponent';
 import { ImpersonationBannerHost } from './InternalComponent/Impersonation';
+import { SkipToContentLink } from './SkipToContentLink';
+import { useRouteDrawer } from './useRouteDrawer';
 
-export const AppShell = () => {
+export function AppShell(): React.JSX.Element {
   const { loading, sidebar } = useSidebar();
   const { user } = useLoginModal();
-  const { pathname } = useLocation();
   const recoveryPage = useMatch('/recover') !== null;
   const theme = useTheme();
   const mobile = useMediaQuery(theme.breakpoints.down('md'));
-  const [openSidebar, setOpenSidebar] = useState(false);
-  const content = useRef<HTMLElement>(null);
-  useEffect(() => {
-    setOpenSidebar(false);
-    content.current?.scrollTo({ top: 0 });
-  }, [pathname]);
+  const { openSidebar, setOpenSidebar, content } = useRouteDrawer();
   return (
     <Box sx={{ height: '100dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-      <Box
-        component="a"
-        href="#main-content"
-        sx={{
-          position: 'absolute',
-          left: -10000,
-          zIndex: theme.zIndex.modal + 1,
-          '&:focus': { left: 8, top: 8, p: 1, bgcolor: 'background.paper' },
-        }}
-      >
-        Skip to content
-      </Box>
+      <SkipToContentLink />
       <Bar openSidebar={openSidebar} setOpenSidebar={setOpenSidebar} mobile={mobile} />
       <ImpersonationBannerHost />
       <Box sx={{ display: 'flex', flex: 1, minHeight: 0 }}>
@@ -64,4 +48,4 @@ export const AppShell = () => {
       </Box>
     </Box>
   );
-};
+}

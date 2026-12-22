@@ -4,7 +4,7 @@
  *
  * Curated `bingoArtEntities.ts` art (large "detail" renders, committed to
  * the repo, downloaded via `download-bingo-art.ts`) always wins when a
- * task matches one — see `bingoArt.ts`. This module is the fallback for
+ * task matches one — see `resolveBingoArt.ts`. This module is the fallback for
  * the remaining ~4,000 OSRS items a Drops task can legitimately name (the
  * same full item list `BoardBuilder`'s Autocomplete offers, via
  * `useBoardBuilder.ts`'s `getItemMappings()` against

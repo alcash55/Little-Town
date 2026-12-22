@@ -1,12 +1,9 @@
-import { Box, Dialog, IconButton, Typography } from '@mui/material';
-import CloseIcon from '@mui/icons-material/Close';
-import NavigateBeforeIcon from '@mui/icons-material/NavigateBefore';
-import NavigateNextIcon from '@mui/icons-material/NavigateNext';
+import { Dialog } from '@mui/material';
+import type { KeyboardEvent } from 'react';
+import type { LightboxImage } from './lightboxImage';
+import { LightboxStage } from './LightboxStage';
 
-export interface LightboxImage {
-  src: string;
-  alt: string;
-}
+export type { LightboxImage } from './lightboxImage';
 
 interface ImageLightboxProps {
   images: LightboxImage[];
@@ -15,14 +12,29 @@ interface ImageLightboxProps {
   onIndexChange: (index: number) => void;
 }
 
+const PAPER_SX = {
+  bgcolor: 'rgba(10,10,10,0.96)',
+  boxShadow: 'none',
+  overflow: 'hidden',
+};
+
 /** Full-screen image lightbox/zoom for item thumbnails (R2.d). */
-const ImageLightbox = ({ images, index, onClose, onIndexChange }: ImageLightboxProps) => {
+function ImageLightbox({
+  images,
+  index,
+  onClose,
+  onIndexChange,
+}: ImageLightboxProps): React.JSX.Element | null {
   const image = images[index];
   if (!image) return null;
 
-  const hasMultiple = images.length > 1;
-  const goPrev = () => onIndexChange((index - 1 + images.length) % images.length);
-  const goNext = () => onIndexChange((index + 1) % images.length);
+  const step = (delta: number): void =>
+    onIndexChange((index + delta + images.length) % images.length);
+  const handleKeyDown = (e: KeyboardEvent): void => {
+    if (images.length < 2) return;
+    if (e.key === 'ArrowLeft') step(-1);
+    if (e.key === 'ArrowRight') step(1);
+  };
 
   return (
     <Dialog
@@ -31,75 +43,18 @@ const ImageLightbox = ({ images, index, onClose, onIndexChange }: ImageLightboxP
       maxWidth="lg"
       fullWidth
       aria-label={image.alt}
-      onKeyDown={(e) => {
-        if (e.key === 'ArrowLeft' && hasMultiple) goPrev();
-        if (e.key === 'ArrowRight' && hasMultiple) goNext();
-      }}
-      slotProps={{
-        paper: {
-          sx: {
-            bgcolor: 'rgba(10,10,10,0.96)',
-            boxShadow: 'none',
-            overflow: 'hidden',
-          },
-        },
-      }}
+      onKeyDown={handleKeyDown}
+      slotProps={{ paper: { sx: PAPER_SX } }}
     >
-      <Box
-        sx={{
-          position: 'relative',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          minHeight: 320,
-        }}
-      >
-        <IconButton
-          aria-label="Close image preview"
-          onClick={onClose}
-          sx={{ position: 'absolute', top: 8, right: 8, color: '#fff', zIndex: 1 }}
-        >
-          <CloseIcon />
-        </IconButton>
-
-        {hasMultiple && (
-          <IconButton
-            aria-label="Previous image"
-            onClick={goPrev}
-            sx={{ position: 'absolute', left: 8, color: '#fff', zIndex: 1 }}
-          >
-            <NavigateBeforeIcon fontSize="large" />
-          </IconButton>
-        )}
-
-        <Box
-          component="img"
-          src={image.src}
-          alt={image.alt}
-          sx={{ maxWidth: '100%', maxHeight: '80vh', objectFit: 'contain', display: 'block' }}
-        />
-
-        {hasMultiple && (
-          <IconButton
-            aria-label="Next image"
-            onClick={goNext}
-            sx={{ position: 'absolute', right: 8, color: '#fff', zIndex: 1 }}
-          >
-            <NavigateNextIcon fontSize="large" />
-          </IconButton>
-        )}
-
-        {hasMultiple && (
-          <Typography
-            variant="caption"
-            sx={{ position: 'absolute', bottom: 8, color: 'rgba(255,255,255,0.72)' }}
-          >
-            {index + 1} / {images.length}
-          </Typography>
-        )}
-      </Box>
+      <LightboxStage
+        image={image}
+        index={index}
+        total={images.length}
+        onClose={onClose}
+        onStep={step}
+      />
     </Dialog>
   );
-};
+}
 
 export default ImageLightbox;

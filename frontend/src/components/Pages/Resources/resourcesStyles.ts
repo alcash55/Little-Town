@@ -1,4 +1,4 @@
-import { alpha } from '@mui/material/styles';
+import { alpha, type CSSObject, type SxProps, type Theme } from '@mui/material/styles';
 import { appColors } from '../../../layout/Theme/appColors';
 import {
   textPrimary,
@@ -17,20 +17,22 @@ export const railSx = {
   bgcolor: 'rgba(255,255,255,0.03)',
 };
 
-export const categoryButtonSx = (selected: boolean) => ({
-  justifyContent: 'flex-start',
-  textAlign: 'left' as const,
-  textTransform: 'none' as const,
-  color: selected ? accent : textPrimary,
-  bgcolor: selected ? alpha(appColors.accent, 0.14) : 'transparent',
-  borderRadius: 1,
-  px: 1.25,
-  py: 0.75,
-  fontWeight: selected ? 600 : 400,
-  '&:hover': {
-    bgcolor: selected ? alpha(appColors.accent, 0.2) : 'rgba(255,255,255,0.06)',
-  },
-});
+export function categoryButtonSx(selected: boolean): CSSObject {
+  return {
+    justifyContent: 'flex-start',
+    textAlign: 'left',
+    textTransform: 'none',
+    color: selected ? accent : textPrimary,
+    bgcolor: selected ? alpha(appColors.accent, 0.14) : 'transparent',
+    borderRadius: 1,
+    px: 1.25,
+    py: 0.75,
+    fontWeight: selected ? 600 : 400,
+    '&:hover': {
+      bgcolor: selected ? alpha(appColors.accent, 0.2) : 'rgba(255,255,255,0.06)',
+    },
+  };
+}
 
 export const groupLabelSx = {
   color: mutedText,
@@ -65,4 +67,44 @@ export const linkKindChipSx = {
   borderColor: subtleBorder,
   textTransform: 'none' as const,
   '&:hover': { borderColor: accent, bgcolor: alpha(appColors.accent, 0.08) },
+};
+
+export const navRailSx: SxProps<Theme> = {
+  ...railSx,
+  display: 'flex',
+  flexDirection: { xs: 'row', sm: 'column' },
+  overflowX: { xs: 'auto', sm: 'visible' },
+  overflowY: { xs: 'visible', sm: 'auto' },
+  gap: { xs: 1, sm: 0 },
+  p: 1,
+  width: { xs: '100%', sm: 240 },
+  flexShrink: 0,
+  // Stays put while the content column scrolls, so the category list is
+  // always reachable. Static on xs, where it is a horizontal strip above the
+  // content instead of a side rail.
+  position: { xs: 'static', sm: 'sticky' },
+  top: { sm: 0 },
+  zIndex: 1,
+  maxHeight: { sm: 'calc(100dvh - 128px)' },
+};
+
+export const thumbSx: CSSObject = {
+  position: 'relative',
+  width: 96,
+  height: 96,
+  borderRadius: 1,
+  overflow: 'hidden',
+  bgcolor: 'rgba(255,255,255,0.04)',
+  '&:hover .zoomHint': { opacity: 1 },
+};
+
+export const zoomHintSx: CSSObject = {
+  position: 'absolute',
+  inset: 0,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  bgcolor: 'rgba(0,0,0,0.35)',
+  opacity: 0,
+  transition: 'opacity 0.15s',
 };

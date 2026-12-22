@@ -1,4 +1,4 @@
-import { darkTheme } from '../../../../layout/Theme/theme';
+import { darkTheme } from '../../../../layout/Theme/darkTheme';
 import { appColors } from '../../../../layout/Theme/appColors';
 
 // Sprint 6: these used to be page-local copies of the same design tokens

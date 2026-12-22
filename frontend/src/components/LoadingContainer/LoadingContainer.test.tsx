@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
-import { resolveClanProfile } from '../../config/clanProfiles';
+import { resolveClanProfile } from '../../config/resolveClanProfile';
 
 const config = vi.hoisted(() => ({ id: 'little-town' }));
 vi.mock('../../config/clan', () => ({

@@ -1,6 +1,6 @@
 import { SvgIcon, SvgIconProps } from '@mui/material';
 
-const BoardGame = (props: SvgIconProps) => {
+const BoardGame = (props: SvgIconProps): React.JSX.Element => {
   return (
     <SvgIcon {...props}>
       <svg

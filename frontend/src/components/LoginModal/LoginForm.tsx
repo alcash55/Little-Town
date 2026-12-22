@@ -1,0 +1,69 @@
+import { useState, FormEvent } from 'react';
+import { Box, Button, Typography } from '@mui/material';
+import type { LoginCredentials } from './loginModalTypes';
+import { LoginActions } from './LoginActions';
+import { PasswordField } from './PasswordField';
+import { RememberMeCheckbox } from './RememberMeCheckbox';
+import { SessionExpiredAlert } from './SessionExpiredAlert';
+import { UsernameField } from './UsernameField';
+
+interface LoginFormProps {
+  onClose: () => void;
+  isSubmitting: boolean;
+  errorMessage?: string | null;
+  sessionExpired?: boolean;
+  savedUsername: string;
+  rememberMe: boolean;
+  onSubmit?: (credentials: LoginCredentials) => void | Promise<void>;
+}
+
+const forgotPasswordSx = {
+  alignSelf: 'flex-start',
+  color: 'rgba(255,255,255,0.9)',
+  textTransform: 'none',
+  textDecoration: 'underline',
+  '&:hover': { color: 'white', textDecoration: 'underline' },
+  '&:focus-visible': { outline: '2px solid white', outlineOffset: 2 },
+};
+
+export function LoginForm({
+  onClose,
+  isSubmitting,
+  errorMessage,
+  sessionExpired,
+  savedUsername,
+  rememberMe: initialRememberMe,
+  onSubmit,
+}: LoginFormProps): React.JSX.Element {
+  const [username, setUsername] = useState(savedUsername);
+  const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(initialRememberMe);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (onSubmit) await onSubmit({ username, password, rememberMe });
+  };
+
+  return (
+    <Box
+      component="form"
+      onSubmit={handleSubmit}
+      sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}
+    >
+      {sessionExpired && <SessionExpiredAlert />}
+      <Typography variant="body1">Enter your credentials</Typography>
+      <UsernameField value={username} onChange={setUsername} />
+      <PasswordField value={password} onChange={setPassword} />
+      <Button href="/recover" onClick={onClose} sx={forgotPasswordSx}>
+        Forgot your password?
+      </Button>
+      <RememberMeCheckbox checked={rememberMe} onChange={setRememberMe} />
+      {errorMessage ? (
+        <Typography variant="caption" color="error">
+          {errorMessage}
+        </Typography>
+      ) : null}
+      <LoginActions isSubmitting={isSubmitting} onCancel={onClose} />
+    </Box>
+  );
+}

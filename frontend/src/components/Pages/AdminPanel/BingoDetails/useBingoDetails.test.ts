@@ -13,7 +13,14 @@ import { fetchWithAuth } from '../../../../utils/fetchWithAuth';
 
 const mockedFetchWithAuth = vi.mocked(fetchWithAuth);
 
-const jsonResponse = (status: number, body: unknown) =>
+interface ResponseBody {
+  success?: boolean;
+  error?: string;
+  code?: string;
+  data?: object | null;
+}
+
+const jsonResponse = (status: number, body: ResponseBody): Response =>
   new Response(JSON.stringify(body), { status });
 
 beforeEach(() => {

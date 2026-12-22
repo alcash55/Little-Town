@@ -7,7 +7,7 @@ interface Props {
   onNavigateAway: () => void;
 }
 
-const ResourcesStep = ({ onNavigateAway }: Props) => {
+const ResourcesStep = ({ onNavigateAway }: Props): React.JSX.Element => {
   const navigate = useNavigate();
 
   return (
@@ -24,7 +24,7 @@ const ResourcesStep = ({ onNavigateAway }: Props) => {
         variant="contained"
         onClick={() => {
           onNavigateAway();
-          navigate('/Resources');
+          void navigate('/Resources');
         }}
         sx={{
           bgcolor: appColors.accent,

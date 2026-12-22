@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { build } from 'vite';
 import { clanBrandingPlugin } from './clanBrandingPlugin';
 import { cloudflareAnalyticsPlugin, CF_BEACON_TOKEN } from './cloudflareAnalyticsPlugin';
-import { resolveClanProfile } from '../config/clanProfiles';
+import { resolveClanProfile } from '../config/resolveClanProfile';
 
 afterEach(() => vi.unstubAllEnvs());
 

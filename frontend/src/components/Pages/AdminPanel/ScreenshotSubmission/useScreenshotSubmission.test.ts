@@ -13,7 +13,9 @@ import { fetchWithAuth } from '../../../../utils/fetchWithAuth';
 
 const mockedFetchWithAuth = vi.mocked(fetchWithAuth);
 
-const jsonResponse = (status: number, body: unknown) =>
+type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+
+const jsonResponse = (status: number, body: JsonValue) =>
   new Response(JSON.stringify(body), { status });
 
 const unattributedRow = (id: string, teamId: string) => ({
@@ -28,7 +30,7 @@ const unattributedRow = (id: string, teamId: string) => ({
 });
 
 function installRouter(overrides: Record<string, Response | (() => Response)> = {}) {
-  const defaults: Record<string, unknown> = {
+  const defaults = {
     '/bingo/screenshots/pending': { data: [] },
     '/bingo/screenshots/unattributed': { data: [] },
     // TEAM-BRIEF.md Sprint 15, Track B item 2: resolved via /bingo/latest
@@ -53,7 +55,7 @@ function installRouter(overrides: Record<string, Response | (() => Response)> = 
     const overrideMatch = Object.entries(overrides).find(([suffix]) => url.includes(suffix));
     if (overrideMatch) {
       const [, value] = overrideMatch;
-      return typeof value === 'function' ? (value as () => Response)() : value;
+      return typeof value === 'function' ? value() : value;
     }
     const match = Object.entries(defaults).find(([suffix]) => url.includes(suffix));
     return jsonResponse(200, match ? match[1] : { data: [] });
@@ -273,9 +275,9 @@ describe('useScreenshotSubmission — approve requires player (TEAM-BRIEF.md Spr
     const originalImpl = mockedFetchWithAuth.getMockImplementation();
     mockedFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url.includes('/bingo/screenshots/sub-1/approve') && init?.body) {
-        approveBody = JSON.parse(init.body as string);
+        approveBody = JSON.parse(String(init.body));
       }
-      return originalImpl!(url, init);
+      return originalImpl ? originalImpl(url, init) : jsonResponse(200, { data: [] });
     });
 
     const { result } = renderHook(() => useScreenshotSubmission());
@@ -381,7 +383,7 @@ describe('useScreenshotSubmission — poll backoff (#45)', () => {
   });
 
   const callCountFor = (pathSuffix: string) =>
-    mockedFetchWithAuth.mock.calls.filter(([url]) => (url as string).includes(pathSuffix)).length;
+    mockedFetchWithAuth.mock.calls.filter(([url]) => url.includes(pathSuffix)).length;
 
   it('backs off on consecutive unchanged ticks and resets once something changes', async () => {
     installRouter();

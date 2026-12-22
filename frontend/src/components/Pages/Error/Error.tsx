@@ -1,6 +1,6 @@
 import { RouteFailure } from '../../RouteFailure/RouteFailure';
 
-const Error = () => {
+const Error = (): React.JSX.Element => {
   return <RouteFailure kind="not-found" />;
 };
 

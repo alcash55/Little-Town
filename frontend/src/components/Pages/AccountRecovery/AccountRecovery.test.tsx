@@ -15,6 +15,11 @@ const renderPage = () =>
       <AccountRecovery />
     </MemoryRouter>,
   );
+const formOf = (button: HTMLElement): HTMLFormElement => {
+  const form = button.closest('form');
+  if (!form) throw new Error(`No form around button "${button.textContent}"`);
+  return form;
+};
 const reply = (state: string, status = 200) =>
   new Response(JSON.stringify({ data: { state } }), { status });
 
@@ -24,7 +29,7 @@ describe('account recovery states', () => {
     vi.stubGlobal('fetch', fetch);
     renderPage();
     fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: 'member@example.test' } });
-    fireEvent.submit(screen.getByRole('button', { name: 'Send recovery link' }).closest('form')!);
+    fireEvent.submit(formOf(screen.getByRole('button', { name: 'Send recovery link' })));
     await screen.findByText(/If an account matches that email/);
     expect(fetch.mock.calls[0][1].credentials).toBe('include');
     expect(fetch.mock.calls[0][1].body).toBe(JSON.stringify({ email: 'member@example.test' }));
@@ -61,13 +66,13 @@ describe('account recovery states', () => {
     fireEvent.change(screen.getByLabelText(/^Confirm new password/), {
       target: { value: 'does not match' },
     });
-    fireEvent.submit(screen.getByRole('button', { name: 'Set new password' }).closest('form')!);
+    fireEvent.submit(formOf(screen.getByRole('button', { name: 'Set new password' })));
     expect(await screen.findByText(/Passwords must match/)).toBeTruthy();
     expect(fetch).toHaveBeenCalledTimes(1);
     fireEvent.change(screen.getByLabelText(/^Confirm new password/), {
       target: { value: 'new secure password' },
     });
-    fireEvent.submit(screen.getByRole('button', { name: 'Set new password' }).closest('form')!);
+    fireEvent.submit(formOf(screen.getByRole('button', { name: 'Set new password' })));
     await screen.findByText(/Your password has changed/);
     expect(fetch.mock.calls[1][0]).toMatch(/\/consume$/);
     expect(screen.queryByLabelText(/^New password/)).toBeNull();
@@ -90,7 +95,9 @@ describe('account recovery states', () => {
     fireEvent.click(show);
     expect(password.getAttribute('type')).toBe('text');
     expect(confirmation.getAttribute('type')).toBe('password');
-    expect(screen.getByRole('button', { name: 'Hide new password' }).getAttribute('aria-pressed')).toBe('true');
+    expect(
+      screen.getByRole('button', { name: 'Hide new password' }).getAttribute('aria-pressed'),
+    ).toBe('true');
     expect(password.getAttribute('autoComplete')).toBe('new-password');
     expect(screen.getByDisplayValue('visibility test value')).toBe(password);
 
@@ -115,14 +122,14 @@ describe('account recovery states', () => {
       fireEvent.change(screen.getByLabelText(new RegExp(`^${label}`)), {
         target: { value: 'new secure password' },
       });
-    fireEvent.submit(screen.getByRole('button', { name: 'Set new password' }).closest('form')!);
+    fireEvent.submit(formOf(screen.getByRole('button', { name: 'Set new password' })));
     await screen.findByText(/This recovery link has already been used/);
   });
   it('shows rate limits and transport errors without a success claim', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 429 })));
     renderPage();
     fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: 'member@example.test' } });
-    fireEvent.submit(screen.getByRole('button', { name: 'Send recovery link' }).closest('form')!);
+    fireEvent.submit(formOf(screen.getByRole('button', { name: 'Send recovery link' })));
     await screen.findByText(/Too many recovery attempts/);
     expect(screen.queryByText(/If an account matches/)).toBeNull();
   });
@@ -159,7 +166,7 @@ describe('account recovery states', () => {
     fireEvent.change(screen.getByLabelText(/^Account username/), { target: { value: 'member' } });
     fireEvent.click(screen.getByRole('checkbox'));
     expect(issue.hasAttribute('disabled')).toBe(false);
-    fireEvent.submit(issue.closest('form')!);
+    fireEvent.submit(formOf(issue));
     await screen.findByLabelText('Private recovery link');
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss private link' }));
     await waitFor(() => expect(screen.queryByLabelText('Private recovery link')).toBeNull());

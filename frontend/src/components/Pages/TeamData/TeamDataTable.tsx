@@ -175,7 +175,7 @@ export type TeamDataTableProps = {
  * stays only for the sticky *left* tile column, which still works — that
  * axis does still scroll here.
  */
-export function TeamDataTable({ tiles, players }: TeamDataTableProps) {
+export function TeamDataTable({ tiles, players }: TeamDataTableProps): React.JSX.Element {
   return (
     <TableContainer
       sx={{

@@ -1,6 +1,6 @@
 import { SvgIcon, SvgIconProps } from '@mui/material';
 
-const Discord = (props: SvgIconProps) => {
+const Discord = (props: SvgIconProps): React.JSX.Element => {
   return (
     <SvgIcon {...props}>
       <svg

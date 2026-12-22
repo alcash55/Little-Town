@@ -6,7 +6,7 @@ import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlined';
 import LinkOffIcon from '@mui/icons-material/LinkOff';
 import { Link as RouterLink } from 'react-router-dom';
 import { appColors } from '../../../layout/Theme';
-import { InvalidReason } from './useInviteAccept';
+import type { InvalidReason } from './inviteTypes';
 
 const REASON_CONTENT: Record<
   InvalidReason,
@@ -45,7 +45,7 @@ interface Props {
  * message + action pattern used by Pages/Unauthorized (LockOutlined, muted
  * body text, outlined action buttons) rather than a bare error string.
  */
-const InviteInvalidState = ({ reason, onOpenLogin }: Props) => {
+const InviteInvalidState = ({ reason, onOpenLogin }: Props): React.JSX.Element => {
   const content = REASON_CONTENT[reason];
 
   return (

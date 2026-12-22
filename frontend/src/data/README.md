@@ -96,11 +96,11 @@ usage (`--only <category-id,...>` to limit which categories a run touches).
 
 `bingoArtEntities.ts` is the hand-editable source of truth for the boss /
 skill / item / activity renders shown on bingo tiles (`BingoTile.tsx`, via
-the `resolveBingoArt()` matcher in `bingoArt.ts`). Full instructions (how to
+the `resolveBingoArt()` matcher in `resolveBingoArt.ts`). Full instructions (how to
 find a wiki file, pick a slug, add aliases) are in the doc comment at the
 top of that file — short version:
 
-1. Add an entry to the `BINGO_ART_ENTITIES` array with a stable kebab-case
+1. Add an entry to the matching array (`skillArtEntities.ts`, `bossArtEntitiesA.ts`/`bossArtEntitiesB.ts`, `activityArtEntities.ts` or `itemArtEntities.ts`, all combined by `bingoArtEntities.ts`) with a stable kebab-case
    `slug`, the exact OSRS hiscores activity/skill/item name as `canonical`,
    and any shorthand an admin might type as `aliases`.
 2. Run `bun run art:bingo -- --only <slug>` from `frontend/` (the download
@@ -124,7 +124,7 @@ Drops tile's exact item-name `task` to its item id via the same
 fetches, then points at Jagex's own official Grand Exchange sprite CDN
 (`secure.runescape.com/m=itemdb_oldschool/obj_sprite.gif?id=<id>`) at
 runtime — no additional committed assets, no additional curation. Curated
-`BINGO_ART_ENTITIES` art still wins when a task matches one; this is purely
+`bingoArtEntities` art still wins when a task matches one; this is purely
 the fallback for everything else. `BingoTile.tsx` treats a failed/missing
 sprite load as "no icon" and falls back to the plain text tile — never a
 broken `<img>`.

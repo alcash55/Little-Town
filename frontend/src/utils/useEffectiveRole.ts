@@ -28,16 +28,16 @@ export interface EffectiveRoleInfo {
  * or a target left over from a different account entirely after a cross-tab
  * account switch — see useLoginModal.tsx's `storage` listener).
  */
-export const computeEffectiveRole = (
+export function computeEffectiveRole(
   user: { role: EffectiveRole } | null | undefined,
   target: ImpersonationTarget | null,
-): EffectiveRoleInfo => {
+): EffectiveRoleInfo {
   const isRealAdmin = user?.role === 'admin';
   if (isRealAdmin && target) {
     return { role: target.role, isImpersonating: true };
   }
   return { role: user?.role ?? null, isImpersonating: false };
-};
+}
 
 /**
  * Single source of truth for "what role should this render as" (TEAM-BRIEF.md
@@ -50,9 +50,9 @@ export const computeEffectiveRole = (
  * `user.role` directly, so route gating and the sidebar can never disagree
  * about who the app is currently being viewed as.
  */
-export const useEffectiveRole = (): EffectiveRoleInfo => {
+export function useEffectiveRole(): EffectiveRoleInfo {
   const { user } = useLoginModal();
   const { target } = useImpersonationTarget();
 
   return useMemo(() => computeEffectiveRole(user, target), [user, target]);
-};
+}

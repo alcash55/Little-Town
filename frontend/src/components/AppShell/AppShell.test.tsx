@@ -23,7 +23,8 @@ vi.mock('./InternalComponent/Impersonation', () => ({ ImpersonationBannerHost: (
 function AccountPage() {
   const [loadedFor, setLoadedFor] = useState('Loading');
   useEffect(() => {
-    setLoadedFor(session.user?.id ?? 'Permission denied');
+    // Stands in for a data request that settles after mount.
+    queueMicrotask(() => setLoadedFor(session.user?.id ?? 'Permission denied'));
   }, []);
   return <p>{loadedFor}</p>;
 }

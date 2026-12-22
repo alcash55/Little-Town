@@ -13,15 +13,17 @@ import { fetchWithAuth } from '../../../../utils/fetchWithAuth';
 
 const mockedFetchWithAuth = vi.mocked(fetchWithAuth);
 
-const jsonResponse = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+
+const jsonResponse = (body: JsonValue) => new Response(JSON.stringify(body), { status: 200 });
 
 /**
  * Routes every fetchWithAuth call by matching the URL's path suffix, so the
  * mock doesn't have to care about call ORDER (Promise.all fires several of
  * these concurrently every tick).
  */
-function installRouter(overrides: Record<string, unknown> = {}) {
-  const defaults: Record<string, unknown> = {
+function installRouter(overrides: Record<string, JsonValue> = {}) {
+  const defaults = {
     '/bingo/details': {
       data: { id: 'bingo-1', name: 'Test Bingo', status: 'active', teamObjects: [] },
     },
@@ -44,7 +46,7 @@ function installRouter(overrides: Record<string, unknown> = {}) {
 
 /** Count of calls whose URL matches `pathSuffix` since the last reset. */
 const callCountFor = (pathSuffix: string) =>
-  mockedFetchWithAuth.mock.calls.filter(([url]) => (url as string).includes(pathSuffix)).length;
+  mockedFetchWithAuth.mock.calls.filter(([url]) => url.includes(pathSuffix)).length;
 
 beforeEach(() => {
   mockedFetchWithAuth.mockReset();

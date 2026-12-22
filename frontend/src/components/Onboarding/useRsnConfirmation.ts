@@ -1,9 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { fetchWithAuth } from '../../utils/fetchWithAuth';
-
-const ONBOARDING_BASE_URL = `${
-  import.meta.env.VITE_BASEURL || 'http://localhost:8081'
-}/api/onboarding`;
+import { useCallback, useRef, useState } from 'react';
+import { useMountedRef } from './useMountedRef';
+import { requestRsnClaim, type RsnClaimResponse } from './requestRsnClaim';
 
 /**
  * After this many consecutive claim-service failures (network error, or an
@@ -19,13 +16,7 @@ const ONBOARDING_BASE_URL = `${
 export const SOFT_PASS_AFTER_FAILURES = 2;
 
 export type RsnValidationStatus =
-  | 'idle'
-  | 'validating'
-  | 'valid'
-  | 'invalid'
-  | 'taken'
-  | 'down'
-  | 'soft-passed';
+  'idle' | 'validating' | 'valid' | 'invalid' | 'taken' | 'down' | 'soft-passed';
 
 export interface AccountIdentity {
   username?: string | null;
@@ -85,17 +76,6 @@ export function classifyClaimStatus(
   return 'down';
 }
 
-type ClaimSuccessJson = {
-  rsn?: string;
-  tracked?: boolean;
-  alreadyTracked?: boolean;
-};
-
-type ClaimErrorJson = {
-  error?: string;
-  code?: string;
-};
-
 export type RsnConfirmation = {
   /** Current input, replaced with the canonical name after a successful connection. */
   selected: string | null;
@@ -112,11 +92,43 @@ export type RsnConfirmation = {
   softPass: () => void;
 };
 
+interface ClaimState {
+  selected: string | null;
+  status: RsnValidationStatus;
+  failures: number;
+  alreadyTracked: boolean;
+}
+
+const IDLE_CLAIM: ClaimState = {
+  selected: null,
+  status: 'idle',
+  failures: 0,
+  alreadyTracked: false,
+};
+
+/** Folds a claim response (null means the request failed) into the next state. */
+function applyClaimResponse(prev: ClaimState, response: RsnClaimResponse | null): ClaimState {
+  const outcome = response ? classifyClaimStatus(response.httpStatus, response.code) : 'down';
+  if (!response || outcome === 'down') {
+    return { ...prev, failures: prev.failures + 1, status: 'down' };
+  }
+  // Reflect the server's canonical form (e.g. hiscores-correct
+  // capitalization) back into the field rather than leaving whatever
+  // casing the user typed.
+  const canonical = outcome === 'valid' && response.rsn ? response.rsn : prev.selected;
+  return {
+    selected: canonical,
+    status: outcome,
+    failures: 0,
+    alreadyTracked: outcome === 'valid' && response.alreadyTracked,
+  };
+}
+
 /**
  * Owns the "Confirm your RuneScape name" step's claim state, lifted out of
  * RsnStep so it survives Back/Next remounts of the step component (the
  * Wizard only renders the active step) instead of losing the user's typed
- * name — and so it doubles as the single source of truth OnboardingWizard
+ * name, and so it doubles as the single source of truth OnboardingWizard
  * reads to gate the Next button.
  *
  * Editing only updates the input and invalidates old requests. An explicit
@@ -124,105 +136,57 @@ export type RsnConfirmation = {
  * Bingo registration is optional and does not gate onboarding. A 200 means
  * the account link is saved even when tracked is false.
  */
-export const useRsnConfirmation = (): RsnConfirmation => {
-  const [selected, setSelected] = useState<string | null>(null);
-  const [status, setStatus] = useState<RsnValidationStatus>('idle');
-  const [failures, setFailures] = useState(0);
-  const [alreadyTracked, setAlreadyTracked] = useState(false);
+export function useRsnConfirmation(): RsnConfirmation {
+  const [state, setState] = useState<ClaimState>(IDLE_CLAIM);
   // Guards a slow/late claim response landing after the user has since
   // committed a different name, and against setting state after unmount
   // (dialog closed mid-request).
   const requestIdRef = useRef(0);
-  // Re-armed on every effect setup (not just initialized once via useRef) —
-  // StrictMode's dev-only mount/cleanup/remount cycle runs this cleanup once
-  // before the "real" mount settles, and if the setup body didn't also flip
-  // it back to true, the ref would be permanently stuck `false` after that
-  // cycle even though the component is very much mounted, silently
-  // discarding every claim response for the rest of the step's life.
-  const mountedRef = useRef(true);
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
+  const mountedRef = useMountedRef();
 
-  const runClaim = useCallback(async (rsn: string) => {
-    const thisRequest = ++requestIdRef.current;
-    setStatus('validating');
-    try {
-      const res = await fetchWithAuth(`${ONBOARDING_BASE_URL}/rsn`, {
-        method: 'POST',
-        body: JSON.stringify({ rsn }),
-      });
+  const runClaim = useCallback(
+    async (rsn: string) => {
+      const thisRequest = ++requestIdRef.current;
+      setState((prev) => ({ ...prev, status: 'validating' }));
+      const response = await requestRsnClaim(rsn);
       if (!mountedRef.current || requestIdRef.current !== thisRequest) return;
-
-      const json: ClaimSuccessJson & ClaimErrorJson = await res
-        .json()
-        .catch(() => ({} as ClaimSuccessJson & ClaimErrorJson));
-      const outcome = classifyClaimStatus(res.status, json.code);
-
-      if (outcome === 'down') {
-        setFailures((f) => f + 1);
-        setStatus('down');
-        return;
-      }
-
-      setFailures(0);
-      setAlreadyTracked(outcome === 'valid' ? !!json.alreadyTracked : false);
-      if (outcome === 'valid' && json.rsn) {
-        // Reflect the server's canonical form (e.g. hiscores-correct
-        // capitalization) back into the field rather than leaving whatever
-        // casing the user typed.
-        setSelected(json.rsn);
-      }
-      setStatus(outcome);
-    } catch {
-      if (!mountedRef.current || requestIdRef.current !== thisRequest) return;
-      setFailures((f) => f + 1);
-      setStatus('down');
-    }
-  }, []);
+      setState((prev) => applyClaimResponse(prev, response));
+    },
+    [mountedRef],
+  );
 
   const edit = useCallback((value: string | null) => {
     requestIdRef.current += 1;
-    setSelected(value || null);
-    setFailures(0);
-    setAlreadyTracked(false);
-    setStatus('idle');
+    setState({ ...IDLE_CLAIM, selected: value ? value : null });
   }, []);
 
   const commit = useCallback(
     (value: string | null) => {
-      const trimmed = value?.trim() || null;
-      setSelected(trimmed);
-      setFailures(0);
-      setAlreadyTracked(false);
-      if (!trimmed) {
+      const trimmed = value?.trim();
+      const next = trimmed ? trimmed : null;
+      setState({ ...IDLE_CLAIM, selected: next });
+      if (!next) {
         requestIdRef.current += 1; // invalidate any in-flight claim for the previous value
-        setStatus('idle');
         return;
       }
-      void runClaim(trimmed);
+      void runClaim(next);
     },
     [runClaim],
   );
 
+  const { selected, status } = state;
   const retry = useCallback(() => {
     if (selected) void runClaim(selected);
   }, [selected, runClaim]);
 
-  const softPass = useCallback(() => setStatus('soft-passed'), []);
+  const softPass = useCallback(() => setState((prev) => ({ ...prev, status: 'soft-passed' })), []);
 
   return {
-    selected,
-    status,
-    failures,
-    alreadyTracked,
+    ...state,
     confirmed: status === 'valid' || status === 'soft-passed',
     edit,
     commit,
     retry,
     softPass,
   };
-};
+}

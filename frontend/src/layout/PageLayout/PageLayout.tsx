@@ -1,6 +1,8 @@
-import { Alert, Box, Stack, SxProps, Theme, Typography } from '@mui/material';
-import LockOutlined from '@mui/icons-material/LockOutlined';
+import { Stack, SxProps, Theme } from '@mui/material';
 import { ReactNode } from 'react';
+import { PageAlerts } from './PageAlerts';
+import { PageNoPermission } from './PageNoPermission';
+import { PageTitle } from './PageTitle';
 
 interface PageLayoutProps {
   children?: ReactNode;
@@ -41,105 +43,57 @@ interface PageLayoutProps {
   contentSx?: SxProps<Theme>;
 }
 
-const PageLayout = ({
-  children,
-  title,
-  successMessage,
-  showExistingWarning = false,
-  warningMessage,
-  error,
-  permissionDenied = false,
-  submitted = false,
-  maxWidth = 500,
-  align = 'top',
-  contentSx,
-}: PageLayoutProps) => {
-  const contentMaxWidth = maxWidth === 'full' ? '100%' : maxWidth;
-  const alertMaxWidth = maxWidth === 'full' ? 500 : contentMaxWidth;
+const SECTION_SX: SxProps<Theme> = {
+  width: '100%',
+  justifyContent: 'flex-start',
+  alignItems: 'stretch',
+  bgcolor: 'background.default',
+  p: { xs: 2.5, sm: 4, lg: 5 },
+  boxSizing: 'border-box',
+  maxWidth: 1440,
+  mx: 'auto',
+  minWidth: 0,
+};
 
-  const resolvedWarning =
-    warningMessage ?? 'Existing data was found. Submitting will overwrite it.';
+function PageLayout(props: PageLayoutProps): React.JSX.Element {
+  const {
+    children,
+    title,
+    permissionDenied = false,
+    maxWidth = 500,
+    align = 'top',
+    contentSx,
+  } = props;
+  const contentMaxWidth = maxWidth === 'full' ? '100%' : maxWidth;
 
   return (
-    <Stack
-      component="section"
-      data-content-align={align}
-      sx={{
-        width: '100%',
-        justifyContent: 'flex-start',
-        alignItems: 'stretch',
-        bgcolor: 'background.default',
-        p: { xs: 2.5, sm: 4, lg: 5 },
-        boxSizing: 'border-box',
-        maxWidth: 1440,
-        mx: 'auto',
-        minWidth: 0,
-      }}
-    >
+    <Stack component="section" data-content-align={align} sx={SECTION_SX}>
       <Stack
         spacing={3}
         sx={[
-          {
-            width: '100%',
-            maxWidth: contentMaxWidth,
-            mx: 'auto',
-            alignItems: 'stretch',
-          },
+          { width: '100%', maxWidth: contentMaxWidth, mx: 'auto', alignItems: 'stretch' },
           ...(Array.isArray(contentSx) ? contentSx : [contentSx]),
         ]}
       >
-        {title && (
-          <Typography variant="h1" sx={{ fontSize: { xs: 30, sm: 38 }, mb: 1, textAlign: 'left' }}>
-            {title}
-          </Typography>
-        )}
-
+        <PageTitle title={title} />
         {permissionDenied ? (
-          <Box
-            sx={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'stretch',
-              gap: 2,
-              color: 'text.secondary',
-              pt: 4,
-            }}
-          >
-            <LockOutlined fontSize="inherit" sx={{ fontSize: 64 }} />
-            <Typography variant="body1" sx={{ textAlign: 'left' }}>
-              You don&apos;t have permission to view this page.
-            </Typography>
-          </Box>
+          <PageNoPermission />
         ) : (
           <>
-            {showExistingWarning && (
-              <Alert
-                severity="warning"
-                variant="outlined"
-                sx={{ width: '100%', maxWidth: alertMaxWidth }}
-              >
-                {resolvedWarning}
-              </Alert>
-            )}
-
-            {submitted && successMessage && (
-              <Alert severity="success" sx={{ width: '100%', maxWidth: alertMaxWidth }}>
-                {successMessage}
-              </Alert>
-            )}
-
-            {error && (
-              <Alert severity="error" sx={{ width: '100%', maxWidth: alertMaxWidth }}>
-                {error}
-              </Alert>
-            )}
-
+            <PageAlerts
+              maxWidth={maxWidth === 'full' ? 500 : contentMaxWidth}
+              showExistingWarning={props.showExistingWarning ?? false}
+              warningMessage={props.warningMessage}
+              successMessage={props.successMessage}
+              submitted={props.submitted ?? false}
+              error={props.error}
+            />
             {children}
           </>
         )}
       </Stack>
     </Stack>
   );
-};
+}
 
 export default PageLayout;

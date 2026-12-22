@@ -4,7 +4,7 @@ import PageLayout from '../../layout/PageLayout/PageLayout';
 
 type Props = { kind: 'not-found' } | { kind: 'unavailable'; recovery: boolean };
 
-export function RouteFailure(props: Props) {
+export function RouteFailure(props: Props): React.JSX.Element {
   const missing = props.kind === 'not-found';
   return (
     <PageLayout>

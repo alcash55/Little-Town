@@ -5,8 +5,11 @@ import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked';
 import { SvgIconComponent } from '@mui/icons-material';
 import { PlayerRow, TileInfo } from './useTeamData';
 
-export const fmtDate = (iso: string | null | undefined) =>
-  iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+export function fmtDate(iso: string | null | undefined): string {
+  return iso
+    ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+    : '—';
+}
 
 /**
  * Mirrors backend/src/services/completionEngine.ts's `normalizeTaskText`
@@ -61,57 +64,33 @@ export const CELL_STATE_META: Record<
   none: { icon: RadioButtonUncheckedIcon, color: 'text.secondary', srLabel: 'Not started' },
 };
 
-/** Resolve a single player × tile intersection into a renderable cell. */
-export function getTileCell(tile: TileInfo, player: PlayerRow): TileCellData {
-  if (tile.type === 'Drops') {
-    // GET /my-team-data's dropStatus is keyed by the tile's real-cased task
-    // (fixed at the source in backend/src/routes/bingo.ts — see Sprint 11
-    // candidates, todo.md ~line 132; used to be lowercased, requiring a
-    // frontend fallback that's no longer needed).
-    const status = player.dropStatus[tile.task];
-    if (status === 'approved') {
-      return { state: 'approved', label: 'Approved', detail: `${tile.task}: drop approved` };
-    }
-    if (status === 'pending') {
-      return {
-        state: 'pending',
-        label: 'Pending',
-        detail: `${tile.task}: screenshot submitted, awaiting review`,
-      };
-    }
-    return { state: 'none', label: '—', detail: `${tile.task}: no submission yet` };
+function getDropCell(tile: TileInfo, player: PlayerRow): TileCellData {
+  // GET /my-team-data's dropStatus is keyed by the tile's real-cased task
+  // (fixed at the source in backend/src/routes/bingo.ts).
+  const status = player.dropStatus[tile.task];
+  if (status === 'approved') {
+    return { state: 'approved', label: 'Approved', detail: `${tile.task}: drop approved` };
   }
-
-  // D1 fix (TEAM-BRIEF.md Sprint 14): look up by the normalized task text,
-  // matching how GET /my-team-data now keys skillDeltas/activityDeltas
-  // (backend/src/routes/bingo.ts) — tile.task is stored lowercase
-  // ("hitpoints") while the hiscore API's canonical name is real-cased
-  // ("Hitpoints"); a raw `player.skillDeltas[tile.task]` lookup missed on
-  // that casing difference for every KC/XP tile, which is the exact prod
-  // repro (giminpain's Hitpoints/Prayer XP never showing in TeamData
-  // despite genuinely completing those tiles on the board).
-  const normalizedTask = normalizeTaskText(tile.task);
-  const val =
-    tile.type === 'Experience'
-      ? player.skillDeltas[normalizedTask] ?? 0
-      : player.activityDeltas[normalizedTask] ?? 0;
-
-  if (!val) {
-    return { state: 'none', label: '—', detail: `${tile.task}: no progress yet` };
+  if (status === 'pending') {
+    return {
+      state: 'pending',
+      label: 'Pending',
+      detail: `${tile.task}: screenshot submitted, awaiting review`,
+    };
   }
+  return { state: 'none', label: '—', detail: `${tile.task}: no submission yet` };
+}
 
+function getProgressCell(tile: TileInfo, val: number): TileCellData {
   const progressText = fmtProgress(val, tile.type);
-  const pct = tile.target ? Math.min(100, Math.round((val / tile.target) * 100)) : null;
-  const isComplete = tile.target ? val >= tile.target : false;
-
-  if (isComplete) {
+  if (tile.target && val >= tile.target) {
     return {
       state: 'complete',
       label: progressText,
       detail: `${tile.task}: ${progressText} — target met`,
     };
   }
-
+  const pct = tile.target ? Math.min(100, Math.round((val / tile.target) * 100)) : null;
   return {
     state: 'inProgress',
     label: pct !== null ? `${progressText} · ${pct}%` : progressText,
@@ -121,10 +100,30 @@ export function getTileCell(tile: TileInfo, player: PlayerRow): TileCellData {
   };
 }
 
-export const tileTypeColor = (type: TileInfo['type']) =>
-  type === 'Experience' ? '#64b4ff' : type === 'Kill Count' ? '#ffa050' : '#b39ddb';
+/** Resolve a single player × tile intersection into a renderable cell. */
+export function getTileCell(tile: TileInfo, player: PlayerRow): TileCellData {
+  if (tile.type === 'Drops') return getDropCell(tile, player);
 
-export const tileTarget = (tile: TileInfo) => {
+  // Look up by the normalized task text, matching how GET /my-team-data keys
+  // skillDeltas/activityDeltas (backend/src/routes/bingo.ts): tile.task is
+  // stored lowercase ("hitpoints") while the hiscore API's canonical name is
+  // real-cased ("Hitpoints"), so a raw lookup misses on casing for every
+  // KC/XP tile.
+  const normalizedTask = normalizeTaskText(tile.task);
+  const deltas = tile.type === 'Experience' ? player.skillDeltas : player.activityDeltas;
+  const val = deltas[normalizedTask] ?? 0;
+
+  if (!val) {
+    return { state: 'none', label: '—', detail: `${tile.task}: no progress yet` };
+  }
+  return getProgressCell(tile, val);
+}
+
+export function tileTypeColor(type: TileInfo['type']): '#64b4ff' | '#ffa050' | '#b39ddb' {
+  return type === 'Experience' ? '#64b4ff' : type === 'Kill Count' ? '#ffa050' : '#b39ddb';
+}
+
+export function tileTarget(tile: TileInfo): string | null {
   if (tile.type === 'Drops' || !tile.target) return null;
   return tile.type === 'Experience' ? fmtProgress(tile.target, tile.type) : `${tile.target} kc`;
-};
+}

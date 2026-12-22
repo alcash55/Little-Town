@@ -13,7 +13,12 @@ import { fetchWithAuth } from '../../../../utils/fetchWithAuth';
 
 const mockedFetchWithAuth = vi.mocked(fetchWithAuth);
 
-const jsonResponse = (status: number, body: unknown) =>
+interface ResponseBody {
+  error?: string;
+  data?: object | null;
+}
+
+const jsonResponse = (status: number, body: ResponseBody | object[]): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
 function installRouter(overrides: Record<string, Response> = {}) {
