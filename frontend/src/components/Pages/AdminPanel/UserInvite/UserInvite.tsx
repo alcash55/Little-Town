@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { Stack, Typography } from '@mui/material';
 import PageLayout from '../../../../layout/PageLayout/PageLayout';
 import { appColors } from '../../../../layout/Theme';
@@ -15,7 +16,7 @@ import InviteList from './InviteList';
  * change (see git history) — rebuilt from scratch on top of it rather than
  * reusing anything, since there was nothing to reuse.
  */
-const UserInvite = () => {
+const UserInvite = (): ReactElement => {
   const invite = useUserInvite();
 
   return (

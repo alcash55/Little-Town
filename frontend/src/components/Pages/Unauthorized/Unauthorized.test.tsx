@@ -3,11 +3,13 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import Unauthorized from './Unauthorized';
 
-const session = vi.hoisted(() => ({
-  user: null as { role: 'admin' | 'user' } | null,
-  authReady: false,
-  role: null as 'admin' | 'user' | null,
-}));
+interface TestSession {
+  user: { role: 'admin' | 'user' } | null;
+  authReady: boolean;
+  role: 'admin' | 'user' | null;
+}
+
+const session = vi.hoisted((): TestSession => ({ user: null, authReady: false, role: null }));
 
 vi.mock('../../LoginModal/useLoginModal', () => ({
   useLoginModal: () => ({ ...session, openLogin: vi.fn() }),

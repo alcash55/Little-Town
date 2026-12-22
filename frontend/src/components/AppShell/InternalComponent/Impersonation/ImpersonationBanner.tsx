@@ -18,7 +18,10 @@ interface ImpersonationBannerProps {
  * PageLayout.tsx — instead of pages either overflowing the viewport or the
  * banner clipping the bottom of the content by its own height.
  */
-export const ImpersonationBanner = ({ target, onClear }: ImpersonationBannerProps) => {
+export function ImpersonationBanner({
+  target,
+  onClear,
+}: ImpersonationBannerProps): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -60,4 +63,4 @@ export const ImpersonationBanner = ({ target, onClear }: ImpersonationBannerProp
       </Alert>
     </Box>
   );
-};
+}

@@ -19,7 +19,9 @@ import { fetchWithAuth } from '../../../../utils/fetchWithAuth';
 
 const mockedFetchWithAuth = vi.mocked(fetchWithAuth);
 
-const jsonResponse = (status: number, body: unknown) =>
+type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+
+const jsonResponse = (status: number, body: JsonValue) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
 const BINGO_DETAILS = {
@@ -279,7 +281,7 @@ describe('useTeamDrafter — RSN claims admin (TEAM-BRIEF.md Sprint 17, Track B2
       installRouter([
         (url, options) => {
           if (options?.method === 'PATCH') {
-            patchBody = JSON.parse(options.body as string);
+            patchBody = JSON.parse(String(options.body));
             return jsonResponse(200, {
               success: true,
               data: { rsn: 'Zezima', userId: 'u-target' },
@@ -296,7 +298,9 @@ describe('useTeamDrafter — RSN claims admin (TEAM-BRIEF.md Sprint 17, Track B2
       await waitFor(() => expect(result.current.loadingAdminUsers).toBe(false));
       expect(result.current.adminUsers).toHaveLength(2);
 
-      act(() => result.current.setReassignClaimUser(result.current.adminUsers![0]));
+      const firstUser = result.current.adminUsers?.at(0);
+      if (!firstUser) throw new Error('expected the user picker to load users');
+      act(() => result.current.setReassignClaimUser(firstUser));
       await act(async () => {
         await result.current.confirmReassignClaim();
       });
@@ -324,7 +328,9 @@ describe('useTeamDrafter — RSN claims admin (TEAM-BRIEF.md Sprint 17, Track B2
 
       act(() => result.current.openReassignClaimDialog(result.current.rsnClaims[0]));
       await waitFor(() => expect(result.current.loadingAdminUsers).toBe(false));
-      act(() => result.current.setReassignClaimUser(result.current.adminUsers![0]));
+      const firstUser = result.current.adminUsers?.at(0);
+      if (!firstUser) throw new Error('expected the user picker to load users');
+      act(() => result.current.setReassignClaimUser(firstUser));
 
       await act(async () => {
         await result.current.confirmReassignClaim();

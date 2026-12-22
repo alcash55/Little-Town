@@ -87,13 +87,15 @@ it('injects exactly one configured beacon into built HTML', async () => {
       'script[src="https://static.cloudflareinsights.com/beacon.min.js"]',
     );
     expect(beacons).toHaveLength(1);
-    expect(beacons[0].parentElement?.tagName).toBe('HEAD');
-    expect(beacons[0].getAttribute('data-cf-beacon')).toBe(
+    const beacon = beacons.item(0);
+    if (!beacon) throw new Error('Expected a Cloudflare beacon script');
+    expect(beacon.parentElement?.tagName).toBe('HEAD');
+    expect(beacon.getAttribute('data-cf-beacon')).toBe(
       JSON.stringify({ token: 'html-build-test-token' }),
     );
-    expect(beacons[0].hasAttribute('defer')).toBe(true);
-    expect(beacons[0].hasAttribute('integrity')).toBe(false);
-    expect(beacons[0].hasAttribute('type')).toBe(false);
+    expect(beacon.hasAttribute('defer')).toBe(true);
+    expect(beacon.hasAttribute('integrity')).toBe(false);
+    expect(beacon.hasAttribute('type')).toBe(false);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

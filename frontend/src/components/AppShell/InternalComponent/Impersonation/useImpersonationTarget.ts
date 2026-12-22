@@ -5,8 +5,11 @@ import {
   ImpersonationTarget,
   clearImpersonationTarget,
   getImpersonationTarget,
+  isImpersonationTarget,
   setImpersonationTarget,
 } from '../../../../utils/impersonation';
+import type { JsonValue } from '../../../../utils/JsonValue';
+import { readDeniedReturnPath } from './readDeniedReturnPath';
 
 /**
  * Shared read/write access to the active impersonation override — used by
@@ -18,13 +21,19 @@ import {
  * other mounted listeners in sync even without a reload (e.g. the
  * defensive non-admin cleanup in ImpersonationBannerHost).
  */
-export const useImpersonationTarget = () => {
+export function useImpersonationTarget(): {
+  target: ImpersonationTarget | null;
+  activate: (next: ImpersonationTarget) => void;
+  clear: () => void;
+} {
   const [target, setTarget] = useState<ImpersonationTarget | null>(() => getImpersonationTarget());
   const location = useLocation();
 
   useEffect(() => {
     const handleChange = (e: Event) => {
-      setTarget((e as CustomEvent<ImpersonationTarget | null>).detail ?? null);
+      if (!(e instanceof CustomEvent)) return;
+      const detail: JsonValue = e.detail;
+      setTarget(isImpersonationTarget(detail) ? detail : null);
     };
     window.addEventListener(IMPERSONATION_CHANGE_EVENT, handleChange);
     return () => window.removeEventListener(IMPERSONATION_CHANGE_EVENT, handleChange);
@@ -36,18 +45,7 @@ export const useImpersonationTarget = () => {
   }, []);
 
   const clear = useCallback(() => {
-    const state: unknown = location.state;
-    const from = state && typeof state === 'object' && 'from' in state ? state.from : null;
-    const returnPath =
-      location.pathname === '/unauthorized' &&
-      from &&
-      typeof from === 'object' &&
-      'pathname' in from &&
-      typeof from.pathname === 'string' &&
-      from.pathname.startsWith('/') &&
-      !from.pathname.startsWith('//')
-        ? from.pathname
-        : null;
+    const returnPath = readDeniedReturnPath(location);
     clearImpersonationTarget();
     // The role-change effect can replace history while reload is starting.
     // Reload the denied destination directly so that race cannot lose it.
@@ -56,4 +54,4 @@ export const useImpersonationTarget = () => {
   }, [location]);
 
   return { target, activate, clear };
-};
+}

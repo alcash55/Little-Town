@@ -1,27 +1,11 @@
-import {
-  Alert,
-  Autocomplete,
-  Button,
-  CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  TextField,
-  Typography,
-} from '@mui/material';
-import { darkTheme } from '../../../../layout/Theme/theme';
-import { AdminUserOption, RsnClaimAdminRow } from './useTeamDrafter';
-import { outlinedButtonSx, subtleBorder, textPrimary, textSecondary } from './teamDrafterStyles';
+import type { ReactElement } from 'react';
+import { Autocomplete, TextField, Typography } from '@mui/material';
+import { ClaimDialogShell } from './ClaimDialogShell';
+import { textPrimary, textSecondary } from './teamDrafterStyles';
+import type { AdminUserOption, RsnClaimAdminRow } from './drafterTypes';
 
-// -------------------------------------------------------
-// Release / reassign a claimed RSN (TEAM-BRIEF.md Sprint 17, Track B2 item
-// 1). Two dialogs, one file — both are small and only ever rendered from
-// RsnClaimsTab, mirroring SideAccountsDialog's single-purpose-dialog
-// pattern elsewhere in this folder.
-// -------------------------------------------------------
-
-const dialogPaperSx = { backgroundColor: darkTheme.palette.background.paper, color: textPrimary };
+// Release / reassign a claimed RSN. Two dialogs, one file: both are small and
+// only ever rendered from RsnClaimsTab.
 
 export type ReleaseRsnClaimDialogProps = {
   claim: RsnClaimAdminRow;
@@ -32,64 +16,34 @@ export type ReleaseRsnClaimDialogProps = {
 };
 
 /**
- * Release requires an explicit confirmation step — a fat-fingered claim
- * today locks that RSN until Alex edits the database by hand, so the
- * "undo" side (release) must not be a single accidental click either.
+ * Release requires an explicit confirmation step: a fat-fingered claim today
+ * locks that RSN until someone edits the database by hand, so the "undo" side
+ * (release) must not be a single accidental click either.
  */
-export function ReleaseRsnClaimDialog({
-  claim,
-  releasing,
-  error,
-  onConfirm,
-  onClose,
-}: ReleaseRsnClaimDialogProps) {
+export function ReleaseRsnClaimDialog(props: ReleaseRsnClaimDialogProps): ReactElement {
+  const { claim, releasing, error, onConfirm, onClose } = props;
   return (
-    <Dialog
-      open
+    <ClaimDialogShell
+      title="Release RSN Claim"
+      error={error}
       onClose={onClose}
-      maxWidth="sm"
-      fullWidth
-      slotProps={{ paper: { sx: dialogPaperSx } }}
+      confirm={{
+        color: 'error',
+        label: 'Release Claim',
+        busyLabel: 'Releasing…',
+        busy: releasing,
+        onClick: onConfirm,
+      }}
     >
-      <DialogTitle sx={{ fontFamily: "'pacifico', cursive", color: textPrimary }}>
-        Release RSN Claim
-      </DialogTitle>
-      <DialogContent dividers sx={{ borderColor: 'rgba(255,255,255,0.12)' }}>
-        {error && (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            {error}
-          </Alert>
-        )}
-        <Typography variant="body1" sx={{ color: textPrimary, mb: 1 }}>
-          Release <strong>{claim.rsn}</strong> from <strong>{claim.username}</strong>?
-        </Typography>
-        <Typography variant="body2" sx={{ color: textSecondary }}>
-          This unlinks the account immediately. {claim.username} will need to re-claim {claim.rsn}{' '}
-          from onboarding before they see their team data again, and anyone can claim it in the
-          meantime.
-        </Typography>
-      </DialogContent>
-      <DialogActions sx={{ borderTop: '1px solid rgba(255,255,255,0.12)' }}>
-        <Button
-          variant="outlined"
-          onClick={onClose}
-          disabled={releasing}
-          sx={{ color: textSecondary, borderColor: subtleBorder, ...outlinedButtonSx }}
-        >
-          Cancel
-        </Button>
-        <Button
-          variant="outlined"
-          color="error"
-          disabled={releasing}
-          startIcon={releasing ? <CircularProgress size={16} /> : undefined}
-          onClick={onConfirm}
-          sx={outlinedButtonSx}
-        >
-          {releasing ? 'Releasing…' : 'Release Claim'}
-        </Button>
-      </DialogActions>
-    </Dialog>
+      <Typography variant="body1" sx={{ color: textPrimary, mb: 1 }}>
+        Release <strong>{claim.rsn}</strong> from <strong>{claim.username}</strong>?
+      </Typography>
+      <Typography variant="body2" sx={{ color: textSecondary }}>
+        This unlinks the account immediately. {claim.username} will need to re-claim {claim.rsn}{' '}
+        from onboarding before they see their team data again, and anyone can claim it in the
+        meantime.
+      </Typography>
+    </ClaimDialogShell>
   );
 }
 
@@ -108,77 +62,42 @@ export type ReassignRsnClaimDialogProps = {
 
 /**
  * Reassign picks a target user from GET /api/admin/users (the same
- * frozen `{ users: [{ id, label, role }] }` contract the impersonation
- * picker uses). The 409 "target already holds a different claim" case is
- * surfaced verbatim — db/rsnClaims.ts's error message already names the
- * conflicting RSN, so this dialog doesn't need to re-derive it.
+ * `{ users: [{ id, label, role }] }` contract the impersonation picker uses).
+ * The 409 "target already holds a different claim" case is surfaced verbatim:
+ * db/rsnClaims.ts's error message already names the conflicting RSN.
  */
-export function ReassignRsnClaimDialog({
-  claim,
-  users,
-  loadingUsers,
-  usersError,
-  selectedUser,
-  onSelectUser,
-  reassigning,
-  error,
-  onConfirm,
-  onClose,
-}: ReassignRsnClaimDialogProps) {
+export function ReassignRsnClaimDialog(props: ReassignRsnClaimDialogProps): ReactElement {
+  const { claim, users, selectedUser, onSelectUser } = props;
   return (
-    <Dialog
-      open
-      onClose={onClose}
-      maxWidth="sm"
-      fullWidth
-      slotProps={{ paper: { sx: dialogPaperSx } }}
+    <ClaimDialogShell
+      title="Reassign RSN Claim"
+      error={props.error}
+      onClose={props.onClose}
+      confirm={{
+        color: 'success',
+        label: 'Reassign Claim',
+        busyLabel: 'Reassigning…',
+        busy: props.reassigning,
+        disabled: !selectedUser,
+        onClick: props.onConfirm,
+      }}
     >
-      <DialogTitle sx={{ fontFamily: "'pacifico', cursive", color: textPrimary }}>
-        Reassign RSN Claim
-      </DialogTitle>
-      <DialogContent dividers sx={{ borderColor: 'rgba(255,255,255,0.12)' }}>
-        {error && (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            {error}
-          </Alert>
+      <Typography variant="body1" sx={{ color: textPrimary, mb: 2 }}>
+        Move <strong>{claim.rsn}</strong>&rsquo;s claim from <strong>{claim.username}</strong> to:
+      </Typography>
+      <Autocomplete<AdminUserOption>
+        options={users ?? []}
+        loading={props.loadingUsers}
+        loadingText="Loading users…"
+        noOptionsText={props.usersError ? 'Unable to load users.' : 'No users found.'}
+        getOptionLabel={(option) => option.label}
+        isOptionEqualToValue={(option, value) => option.id === value.id}
+        value={selectedUser}
+        onChange={(_event, value) => onSelectUser(value)}
+        renderInput={(params) => (
+          <TextField {...params} placeholder="Search users…" size="small" autoFocus />
         )}
-        <Typography variant="body1" sx={{ color: textPrimary, mb: 2 }}>
-          Move <strong>{claim.rsn}</strong>&rsquo;s claim from <strong>{claim.username}</strong> to:
-        </Typography>
-        <Autocomplete<AdminUserOption>
-          options={users ?? []}
-          loading={loadingUsers}
-          loadingText="Loading users…"
-          noOptionsText={usersError ? 'Unable to load users.' : 'No users found.'}
-          getOptionLabel={(option) => option.label}
-          isOptionEqualToValue={(option, value) => option.id === value.id}
-          value={selectedUser}
-          onChange={(_event, value) => onSelectUser(value)}
-          renderInput={(params) => (
-            <TextField {...params} placeholder="Search users…" size="small" autoFocus />
-          )}
-        />
-      </DialogContent>
-      <DialogActions sx={{ borderTop: '1px solid rgba(255,255,255,0.12)' }}>
-        <Button
-          variant="outlined"
-          onClick={onClose}
-          disabled={reassigning}
-          sx={{ color: textSecondary, borderColor: subtleBorder, ...outlinedButtonSx }}
-        >
-          Cancel
-        </Button>
-        <Button
-          variant="outlined"
-          color="success"
-          disabled={reassigning || !selectedUser}
-          startIcon={reassigning ? <CircularProgress size={16} /> : undefined}
-          onClick={onConfirm}
-          sx={outlinedButtonSx}
-        >
-          {reassigning ? 'Reassigning…' : 'Reassign Claim'}
-        </Button>
-      </DialogActions>
-    </Dialog>
+      />
+    </ClaimDialogShell>
   );
 }

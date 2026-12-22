@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import { IconButton, Tooltip } from '@mui/material';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import CheckIcon from '@mui/icons-material/Check';
@@ -12,9 +12,42 @@ interface Props {
   label: string;
 }
 
-/** Same copy-to-clipboard shape as Resources' RuneliteCopyControl, condensed
- * to an icon button for the invites table. */
-const InviteCopyButton = ({ url, label }: Props) => {
+function UnavailableCopyButton({ label }: { label: string }): ReactElement {
+  return (
+    <Tooltip title="Link only shown once, at creation">
+      <span>
+        <IconButton
+          size="small"
+          disabled
+          aria-label={`Copy ${label} to clipboard (unavailable — link only shown once, at creation)`}
+          sx={{ color: appColors.mutedText }}
+        >
+          <ContentCopyIcon fontSize="small" />
+        </IconButton>
+      </span>
+    </Tooltip>
+  );
+}
+
+type CopyState = 'idle' | 'copied' | 'failed';
+
+function CopyIcon({ state }: { state: CopyState }): ReactElement {
+  if (state === 'failed') return <ErrorOutlineIcon fontSize="small" />;
+  if (state === 'copied') return <CheckIcon fontSize="small" />;
+  return <ContentCopyIcon fontSize="small" />;
+}
+
+function copyColor(state: CopyState): string {
+  if (state === 'failed') return '#f44336';
+  return state === 'copied' ? appColors.accent : appColors.textSecondary;
+}
+
+function copyTitle(label: string, state: CopyState): string {
+  if (state === 'failed') return 'Copy failed';
+  return state === 'copied' ? 'Copied!' : `Copy ${label}`;
+}
+
+function ActiveCopyButton({ url, label }: { url: string; label: string }): ReactElement {
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
 
@@ -24,24 +57,7 @@ const InviteCopyButton = ({ url, label }: Props) => {
     return () => window.clearTimeout(timer);
   }, [copied]);
 
-  if (!url) {
-    return (
-      <Tooltip title="Link only shown once, at creation">
-        <span>
-          <IconButton
-            size="small"
-            disabled
-            aria-label={`Copy ${label} to clipboard (unavailable — link only shown once, at creation)`}
-            sx={{ color: appColors.mutedText }}
-          >
-            <ContentCopyIcon fontSize="small" />
-          </IconButton>
-        </span>
-      </Tooltip>
-    );
-  }
-
-  const handleCopy = async () => {
+  const handleCopy = async (): Promise<void> => {
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
@@ -51,26 +67,25 @@ const InviteCopyButton = ({ url, label }: Props) => {
     }
   };
 
-  const title = copyError ? 'Copy failed' : copied ? 'Copied!' : `Copy ${label}`;
+  const state: CopyState = copyError ? 'failed' : copied ? 'copied' : 'idle';
 
   return (
-    <Tooltip title={title}>
+    <Tooltip title={copyTitle(label, state)}>
       <IconButton
         size="small"
         onClick={handleCopy}
         aria-label={`Copy ${label} to clipboard`}
-        sx={{ color: copyError ? '#f44336' : copied ? appColors.accent : appColors.textSecondary }}
+        sx={{ color: copyColor(state) }}
       >
-        {copyError ? (
-          <ErrorOutlineIcon fontSize="small" />
-        ) : copied ? (
-          <CheckIcon fontSize="small" />
-        ) : (
-          <ContentCopyIcon fontSize="small" />
-        )}
+        <CopyIcon state={state} />
       </IconButton>
     </Tooltip>
   );
-};
+}
+
+/** Same copy-to-clipboard shape as Resources' RuneliteCopyControl, condensed
+ * to an icon button for the invites table. */
+const InviteCopyButton = ({ url, label }: Props): ReactElement =>
+  url ? <ActiveCopyButton url={url} label={label} /> : <UnavailableCopyButton label={label} />;
 
 export default InviteCopyButton;

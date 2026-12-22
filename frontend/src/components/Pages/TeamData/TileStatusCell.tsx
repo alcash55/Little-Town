@@ -8,7 +8,7 @@ import { CELL_STATE_META, TileCellData } from './helpers';
  * focus-visible ring make the tooltip reachable by keyboard, not just hover
  * (MUI's Tooltip already opens on focus for a focusable child).
  */
-export function TileStatusCell({ cell }: { cell: TileCellData }) {
+export function TileStatusCell({ cell }: { cell: TileCellData }): React.JSX.Element {
   const meta = CELL_STATE_META[cell.state];
   const Icon = meta.icon;
   return (

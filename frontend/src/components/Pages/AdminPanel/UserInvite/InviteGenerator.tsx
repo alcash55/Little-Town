@@ -1,22 +1,10 @@
-import { useState } from 'react';
-import {
-  Alert,
-  Button,
-  Card,
-  CardContent,
-  CircularProgress,
-  FormControl,
-  InputLabel,
-  MenuItem,
-  Select,
-  SelectChangeEvent,
-  Stack,
-  Typography,
-} from '@mui/material';
+import { useState, type ReactElement } from 'react';
+import { Alert, Button, Card, CardContent, CircularProgress, Stack, Typography } from '@mui/material';
 import LinkIcon from '@mui/icons-material/Link';
 import { appColors } from '../../../../layout/Theme';
-import { EXPIRY_PRESETS, INVITE_ROLES, Invite, InviteRole } from './useUserInvite';
-import InviteCopyButton from './InviteCopyButton';
+import type { Invite, InviteRole } from './useUserInvite';
+import { InviteCreatedAlert } from './InviteCreatedAlert';
+import { ExpirySelect, RoleSelect } from './InviteGeneratorSelects';
 
 const DEFAULT_ROLE: InviteRole = 'user';
 const DEFAULT_HOURS = 72;
@@ -30,6 +18,36 @@ interface Props {
   onDismissGenerateError: () => void;
 }
 
+interface GenerateButtonProps {
+  generating: boolean;
+  onClick: () => void;
+}
+
+function GenerateButton({ generating, onClick }: GenerateButtonProps): ReactElement {
+  return (
+    <Button
+      variant="contained"
+      disabled={generating}
+      onClick={onClick}
+      startIcon={
+        generating ? (
+          <CircularProgress size={16} sx={{ color: 'rgba(255,255,255,0.7)' }} />
+        ) : (
+          <LinkIcon />
+        )
+      }
+      sx={{
+        bgcolor: appColors.accent,
+        color: appColors.textPrimary,
+        '&:hover': { bgcolor: appColors.accent, opacity: 0.85 },
+        alignSelf: { xs: 'flex-start', sm: 'center' },
+      }}
+    >
+      {generating ? 'Generating…' : 'Generate link'}
+    </Button>
+  );
+}
+
 const InviteGenerator = ({
   generating,
   generateError,
@@ -37,12 +55,9 @@ const InviteGenerator = ({
   onGenerate,
   onDismissCreated,
   onDismissGenerateError,
-}: Props) => {
+}: Props): ReactElement => {
   const [role, setRole] = useState<InviteRole>(DEFAULT_ROLE);
   const [hours, setHours] = useState<number>(DEFAULT_HOURS);
-
-  const handleRoleChange = (e: SelectChangeEvent) => setRole(e.target.value as InviteRole);
-  const handleHoursChange = (e: SelectChangeEvent<number>) => setHours(Number(e.target.value));
 
   return (
     <Card sx={{ width: '100%' }}>
@@ -56,60 +71,9 @@ const InviteGenerator = ({
           spacing={2}
           sx={{ alignItems: { sm: 'center' } }}
         >
-          <FormControl size="small" sx={{ minWidth: 160 }}>
-            <InputLabel id="invite-role-label">Role</InputLabel>
-            <Select
-              labelId="invite-role-label"
-              id="invite-role"
-              label="Role"
-              value={role}
-              onChange={handleRoleChange}
-            >
-              {INVITE_ROLES.map((r) => (
-                <MenuItem key={r} value={r}>
-                  {r.charAt(0).toUpperCase() + r.slice(1)}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-
-          <FormControl size="small" sx={{ minWidth: 200 }}>
-            <InputLabel id="invite-expiry-label">Expires in</InputLabel>
-            <Select
-              labelId="invite-expiry-label"
-              id="invite-expiry"
-              label="Expires in"
-              value={hours}
-              onChange={handleHoursChange}
-            >
-              {EXPIRY_PRESETS.map((preset) => (
-                <MenuItem key={preset.hours} value={preset.hours}>
-                  {preset.label}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-
-          <Button
-            variant="contained"
-            disabled={generating}
-            onClick={() => onGenerate(role, hours)}
-            startIcon={
-              generating ? (
-                <CircularProgress size={16} sx={{ color: 'rgba(255,255,255,0.7)' }} />
-              ) : (
-                <LinkIcon />
-              )
-            }
-            sx={{
-              bgcolor: appColors.accent,
-              color: appColors.textPrimary,
-              '&:hover': { bgcolor: appColors.accent, opacity: 0.85 },
-              alignSelf: { xs: 'flex-start', sm: 'center' },
-            }}
-          >
-            {generating ? 'Generating…' : 'Generate link'}
-          </Button>
+          <RoleSelect role={role} onChange={setRole} />
+          <ExpirySelect hours={hours} onChange={setHours} />
+          <GenerateButton generating={generating} onClick={() => onGenerate(role, hours)} />
         </Stack>
 
         {generateError && (
@@ -118,32 +82,7 @@ const InviteGenerator = ({
           </Alert>
         )}
 
-        {justCreated && (
-          <Alert
-            severity="success"
-            onClose={onDismissCreated}
-            icon={<LinkIcon fontSize="inherit" />}
-            sx={{ alignItems: 'center' }}
-          >
-            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-              <Typography
-                variant="body2"
-                component="code"
-                sx={{
-                  fontFamily: 'monospace',
-                  wordBreak: 'break-all',
-                }}
-              >
-                {justCreated.url}
-              </Typography>
-              <InviteCopyButton url={justCreated.url} label="invite link" />
-            </Stack>
-            <Typography variant="caption" sx={{ display: 'block', mt: 0.5, opacity: 0.85 }}>
-              This is the only time the full link is shown here — copy it now. It's single-use and
-              expires {new Date(justCreated.expiresAt).toLocaleString()}.
-            </Typography>
-          </Alert>
-        )}
+        {justCreated && <InviteCreatedAlert invite={justCreated} onDismiss={onDismissCreated} />}
       </CardContent>
     </Card>
   );

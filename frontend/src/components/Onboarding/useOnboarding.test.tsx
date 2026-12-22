@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter, useNavigate } from 'react-router-dom';
-import { OnboardingProvider, useOnboarding } from './useOnboarding';
+import { OnboardingProvider } from './OnboardingProvider';
+import { useOnboarding } from './useOnboarding';
 import { useLoginModal, type User } from '../LoginModal/useLoginModal';
 
 // Isolates this suite from LoginModalProvider's real /me rehydration fetch —

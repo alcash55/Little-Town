@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ThemeProvider } from '../../layout/Theme';
 import { AppShell } from './AppShell';
-import { SidebarProvider } from './InternalComponent/SideBar/useSidebar';
+import { SidebarProvider } from './InternalComponent/SideBar/SidebarProvider';
 import type { EffectiveRole } from '../../utils/useEffectiveRole';
 
 const state = vi.hoisted(() => {

@@ -1,49 +1,64 @@
-import { appColors } from '../../layout/Theme/appColors';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Box, Stack, Typography } from '@mui/material';
-import { Gauge, gaugeClasses } from '@mui/x-charts/Gauge';
-import '@fontsource/pacifico';
+import { CountdownGauge, type CountdownUnit } from './CountdownGauge';
 
 interface CountdownProps {
   targetDate: Date;
   label?: string;
 }
 
-export const Countdown: React.FC<CountdownProps> = ({
-  targetDate,
-  label = 'Countdown to the next bingo!',
-}) => {
-  const [timeRemaining, setTimeRemaining] = useState<number>(
-    Math.max(0, targetDate.getTime() - Date.now()),
-  );
+interface Segment {
+  value: number;
+  unit: CountdownUnit;
+  max: number;
+}
+
+const SECOND_MS = 1000;
+const MINUTE_MS = SECOND_MS * 60;
+const HOUR_MS = MINUTE_MS * 60;
+const DAY_MS = HOUR_MS * 24;
+
+function remainingMs(targetDate: Date): number {
+  return Math.max(0, targetDate.getTime() - Date.now());
+}
+
+function toSegments(timeRemaining: number): Segment[] {
+  return [
+    { value: Math.floor(timeRemaining / DAY_MS), unit: 'd', max: 365 },
+    { value: Math.floor((timeRemaining / HOUR_MS) % 24), unit: 'h', max: 24 },
+    { value: Math.floor((timeRemaining / MINUTE_MS) % 60), unit: 'm', max: 60 },
+    { value: Math.floor((timeRemaining / SECOND_MS) % 60), unit: 's', max: 60 },
+  ];
+}
+
+function useTimeRemaining(targetDate: Date): number {
+  const [timeRemaining, setTimeRemaining] = useState<number>(() => remainingMs(targetDate));
 
   useEffect(() => {
-    setTimeRemaining(Math.max(0, targetDate.getTime() - Date.now()));
+    const tick = (): void => {
+      const diff = remainingMs(targetDate);
+      setTimeRemaining(diff);
+      if (diff === 0) clearInterval(intervalId);
+    };
+    const intervalId = setInterval(tick, SECOND_MS);
+    // Refresh right away when the target changes, without setting state
+    // synchronously inside the effect body.
+    const refreshId = setTimeout(tick, 0);
 
-    const intervalId = setInterval(() => {
-      const diff = targetDate.getTime() - Date.now();
-      if (diff > 0) {
-        setTimeRemaining(diff);
-      } else {
-        setTimeRemaining(0);
-        clearInterval(intervalId);
-      }
-    }, 1000);
-
-    return () => clearInterval(intervalId);
+    return () => {
+      clearInterval(intervalId);
+      clearTimeout(refreshId);
+    };
   }, [targetDate]);
 
-  const seconds = Math.floor((timeRemaining / 1000) % 60);
-  const minutes = Math.floor((timeRemaining / 1000 / 60) % 60);
-  const hours = Math.floor((timeRemaining / (1000 * 60 * 60)) % 24);
-  const days = Math.floor(timeRemaining / (1000 * 60 * 60 * 24));
+  return timeRemaining;
+}
 
-  const segments = [
-    { value: days, unit: 'd', max: 365 },
-    { value: hours, unit: 'h', max: 24 },
-    { value: minutes, unit: 'm', max: 60 },
-    { value: seconds, unit: 's', max: 60 },
-  ];
+export function Countdown({
+  targetDate,
+  label = 'Countdown to the next bingo!',
+}: CountdownProps): React.JSX.Element {
+  const timeRemaining = useTimeRemaining(targetDate);
 
   return (
     <Stack spacing={1} sx={{ alignItems: 'center' }}>
@@ -53,37 +68,10 @@ export const Countdown: React.FC<CountdownProps> = ({
         </Typography>
       )}
       <Box sx={{ display: 'flex', justifyContent: 'center' }}>
-        {segments.map(({ value, unit, max }) => (
-          <Gauge
-            key={unit}
-            width={80}
-            height={80}
-            value={value}
-            valueMin={0}
-            valueMax={max}
-            innerRadius="70%"
-            outerRadius="100%"
-            cornerRadius="50%"
-            text={() => `${value}${unit}`}
-            aria-label={`${value} ${
-              unit === 'd' ? 'days' : unit === 'h' ? 'hours' : unit === 'm' ? 'minutes' : 'seconds'
-            } remaining`}
-            sx={{
-              [`& .${gaugeClasses.referenceArc}`]: {
-                fill: 'rgba(255,255,255,0.12)',
-              },
-              [`& .${gaugeClasses.valueArc}`]: {
-                fill: appColors.accent,
-              },
-              [`& .${gaugeClasses.valueText}`]: {
-                fontFamily: "'pacifico', cursive",
-                fontSize: 14,
-                fill: '#ffffff',
-              },
-            }}
-          />
+        {toSegments(timeRemaining).map(({ value, unit, max }) => (
+          <CountdownGauge key={unit} value={value} unit={unit} max={max} />
         ))}
       </Box>
     </Stack>
   );
-};
+}

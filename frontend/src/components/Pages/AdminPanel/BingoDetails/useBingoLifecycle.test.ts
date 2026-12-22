@@ -13,8 +13,18 @@ import { fetchWithAuth } from '../../../../utils/fetchWithAuth';
 
 const mockedFetchWithAuth = vi.mocked(fetchWithAuth);
 
-const jsonResponse = (status: number, body: unknown) =>
+interface ResponseBody {
+  success?: boolean;
+  error?: string;
+  code?: string;
+  data?: object | null;
+}
+
+const jsonResponse = (status: number, body: ResponseBody): Response =>
   new Response(JSON.stringify(body), { status });
+
+// Widens a fixture so rerender can later pass null without an assertion.
+const asSource = (bingo: LifecycleBingo): LifecycleBingo | null => bingo;
 
 const ACTIVE: LifecycleBingo = { id: 'bingo-1', name: 'Summer Bingo', status: 'active' };
 const DRAFT: LifecycleBingo = { id: 'bingo-2', name: 'Autumn Bingo', status: 'draft' };
@@ -248,7 +258,7 @@ describe('useBingoLifecycle — Clone', () => {
 describe('useBingoLifecycle — source mirroring', () => {
   it('picks up a new source bingo id (e.g. the page loaded a different draft)', async () => {
     const { result, rerender } = renderHook(({ source }) => useBingoLifecycle(source, vi.fn()), {
-      initialProps: { source: ACTIVE as LifecycleBingo | null },
+      initialProps: { source: asSource(ACTIVE) },
     });
     expect(result.current.bingo).toEqual(ACTIVE);
 
@@ -258,7 +268,7 @@ describe('useBingoLifecycle — source mirroring', () => {
 
   it('ignores the parent going to null after a mirror is already set (End Early keeps its own local copy)', async () => {
     const { result, rerender } = renderHook(({ source }) => useBingoLifecycle(source, vi.fn()), {
-      initialProps: { source: ACTIVE as LifecycleBingo | null },
+      initialProps: { source: asSource(ACTIVE) },
     });
     expect(result.current.bingo).toEqual(ACTIVE);
 

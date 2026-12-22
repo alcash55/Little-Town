@@ -19,7 +19,7 @@ import { ImpersonationBanner } from './ImpersonationBanner';
  * judging "not admin" from that transient state would wipe a target that
  * was just set.
  */
-export const ImpersonationBannerHost = () => {
+export function ImpersonationBannerHost(): React.JSX.Element | null {
   const { user, authReady } = useLoginModal();
   const { target, clear } = useImpersonationTarget();
   const isRealAdmin = user?.role === 'admin';
@@ -33,4 +33,4 @@ export const ImpersonationBannerHost = () => {
   if (!target || !isRealAdmin) return null;
 
   return <ImpersonationBanner target={target} onClear={clear} />;
-};
+}

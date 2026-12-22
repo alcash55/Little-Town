@@ -4,23 +4,11 @@ import ErrorIcon from '@mui/icons-material/Error';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import { appColors } from '../../../../layout/Theme';
 import { textSecondary } from '../TeamDrafter/teamDrafterStyles';
-import { PlayerConflict } from './useBingoOverview';
+import type { ReactElement } from 'react';
+import type { PlayerConflict } from './bingoOverviewTypes';
+import { ConflictWindowRow } from './ConflictWindowRow';
 
-const fmtRange = (startIso: string, endIso: string) => {
-  const start = new Date(startIso);
-  const end = new Date(endIso);
-  const dateOpts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' };
-  const timeOpts: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit' };
-  return `${start.toLocaleDateString(undefined, dateOpts)} ${start.toLocaleTimeString(
-    undefined,
-    timeOpts,
-  )} → ${end.toLocaleDateString(undefined, dateOpts)} ${end.toLocaleTimeString(
-    undefined,
-    timeOpts,
-  )}`;
-};
-
-const ConflictCard = ({ conflict }: { conflict: PlayerConflict }) => {
+function ConflictCard({ conflict }: { conflict: PlayerConflict }): ReactElement {
   const isHigh = conflict.severity === 'high';
 
   return (
@@ -61,37 +49,13 @@ const ConflictCard = ({ conflict }: { conflict: PlayerConflict }) => {
         </Typography>
         <Stack spacing={0.75}>
           {conflict.windows.map((w, i) => (
-            <Stack
-              key={i}
-              direction="row"
-              spacing={1.5}
-              sx={{
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                fontSize: 13,
-                color: appColors.textPrimary,
-                bgcolor: 'rgba(255,255,255,0.04)',
-                borderRadius: 1,
-                px: 1,
-                py: 0.5,
-              }}
-            >
-              <Typography variant="body2" sx={{ color: textSecondary, minWidth: 210 }}>
-                {fmtRange(w.start, w.end)}
-              </Typography>
-              <Typography variant="body2">
-                {conflict.rsn}: +{w.mainXpGained.toLocaleString()} xp
-              </Typography>
-              <Typography variant="body2">
-                {conflict.sideRsn}: +{w.sideXpGained.toLocaleString()} xp
-              </Typography>
-            </Stack>
+            <ConflictWindowRow key={i} conflict={conflict} window={w} />
           ))}
         </Stack>
       </CardContent>
     </Card>
   );
-};
+}
 
 export type ConflictsSectionProps = {
   conflicts: PlayerConflict[];
@@ -104,7 +68,10 @@ export type ConflictsSectionProps = {
  * should read that way, same pattern as ScreenshotSubmission's "All caught
  * up" empty state.
  */
-export const ConflictsSection = ({ conflicts, conflictsError }: ConflictsSectionProps) => {
+export function ConflictsSection({
+  conflicts,
+  conflictsError,
+}: ConflictsSectionProps): ReactElement {
   if (conflictsError) {
     return (
       <Alert severity="warning" sx={{ width: '100%' }}>
@@ -151,4 +118,4 @@ export const ConflictsSection = ({ conflicts, conflictsError }: ConflictsSection
       </Stack>
     </Box>
   );
-};
+}

@@ -1,5 +1,14 @@
 import type { Plugin } from 'vite';
 
+const LOOPBACK_HOSTS = ['localhost', '[::1]', '0.0.0.0', '[::]'];
+
+function isRemoteHttpUrl(url: URL): boolean {
+  if (!['http:', 'https:'].includes(url.protocol)) return false;
+  const hostname = url.hostname.toLowerCase().replace(/\.$/, '');
+  if (LOOPBACK_HOSTS.includes(hostname)) return false;
+  return !hostname.endsWith('.localhost') && !hostname.startsWith('127.');
+}
+
 // Validate Vite's resolved env so .env files and build-host overrides use
 // exactly the same value as import.meta.env.VITE_BASEURL in the bundle.
 export function productionApiUrlPlugin(): Plugin {
@@ -21,18 +30,7 @@ export function productionApiUrlPlugin(): Plugin {
         throw new Error(message);
       }
 
-      const hostname = url.hostname.toLowerCase().replace(/\.$/, '');
-      if (
-        !['http:', 'https:'].includes(url.protocol) ||
-        hostname === 'localhost' ||
-        hostname.endsWith('.localhost') ||
-        hostname.startsWith('127.') ||
-        hostname === '[::1]' ||
-        hostname === '0.0.0.0' ||
-        hostname === '[::]'
-      ) {
-        throw new Error(message);
-      }
+      if (!isRemoteHttpUrl(url)) throw new Error(message);
     },
   };
 }

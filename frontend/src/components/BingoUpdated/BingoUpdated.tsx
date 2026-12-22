@@ -15,13 +15,13 @@ interface BingoUpdatedProps {
   nextStepLabel: string;
 }
 
-export const BingoUpdated = ({
+export function BingoUpdated({
   isUpdated,
   itemUpdated,
   onMakeChanges,
   nextStepPath,
   nextStepLabel,
-}: BingoUpdatedProps) => {
+}: BingoUpdatedProps): React.JSX.Element {
   const navigate = useNavigate();
 
   return (
@@ -54,4 +54,4 @@ export const BingoUpdated = ({
       </Stack>
     </Stack>
   );
-};
+}

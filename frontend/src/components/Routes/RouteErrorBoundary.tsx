@@ -5,7 +5,7 @@ import { RouteFailure } from '../RouteFailure/RouteFailure';
 
 // Keep this eager and independent of auth/onboarding: their providers or
 // a lazy module may be the part that failed.
-export function RouteErrorBoundary() {
+export function RouteErrorBoundary(): React.JSX.Element {
   const error: unknown = useRouteError();
   const { pathname } = useLocation();
   const missing = isRouteErrorResponse(error) && error.status === 404;

@@ -1,5 +1,6 @@
 import { getImpersonationTarget } from './impersonation';
 import { hasSessionMarker, clearSessionMarker } from './authSession';
+import { HTTP_FORBIDDEN, HTTP_UNAUTHORIZED } from './httpStatus';
 
 /**
  * A wrapper around fetch that automatically handles 401 and 403 responses.
@@ -24,7 +25,7 @@ import { hasSessionMarker, clearSessionMarker } from './authSession';
  * picks up an active admin "view as user" override automatically, with no
  * per-call wiring required.
  */
-export const fetchWithAuth = async (url: string, options: RequestInit = {}): Promise<Response> => {
+export async function fetchWithAuth(url: string, options: RequestInit = {}): Promise<Response> {
   const impersonationTarget = getImpersonationTarget();
   // Read before the request goes out — if the response 401s, "did we think
   // we had a session" has to reflect the state at the time of the call, not
@@ -42,7 +43,7 @@ export const fetchWithAuth = async (url: string, options: RequestInit = {}): Pro
   // Only treat 401 as a session expiry when we thought we had one.
   // Unauthenticated 401s (e.g. dev without login) must not open the expiry modal.
   // In local dev, ProtectedRoute already bypasses auth — skip the modal entirely.
-  if (response.status === 401 && hadSession) {
+  if (response.status === HTTP_UNAUTHORIZED && hadSession) {
     clearSessionMarker();
     if (!import.meta.env.DEV) {
       window.dispatchEvent(
@@ -57,9 +58,9 @@ export const fetchWithAuth = async (url: string, options: RequestInit = {}): Pro
   // this tab still thinks it has — an impersonation override doesn't count
   // (that 403 is the intended "target role can't reach this" outcome, not
   // staleness), so only fire when there's no override in play.
-  if (response.status === 403 && hadSession && !impersonationTarget) {
+  if (response.status === HTTP_FORBIDDEN && hadSession && !impersonationTarget) {
     window.dispatchEvent(new CustomEvent('auth:role-stale'));
   }
 
   return response;
-};
+}

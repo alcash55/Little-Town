@@ -1,48 +1,24 @@
-import { appColors } from '../../../layout/Theme/appColors';
-import { Alert, Box, CircularProgress, InputAdornment, TextField, Typography } from '@mui/material';
-import SearchIcon from '@mui/icons-material/Search';
+import { Alert, Box } from '@mui/material';
 import PageLayout from '../../../layout/PageLayout/PageLayout';
 import { useResources } from './useResources';
 import CategoryNav from './CategoryNav';
-import SectionGroup from './SectionGroup';
+import { CategoryContent } from './CategoryContent';
+import { ResourceSearchField } from './ResourceSearchField';
 import SearchResults from './SearchResults';
-import { searchInputSx, textPrimary, textSecondary } from './resourcesStyles';
 
 /**
- * Resource Library — OSRS boss/activity resources page (Story R2).
+ * Resource Library, the OSRS boss/activity resources page (Story R2).
  * Category-first navigation with client-side search, image lightbox, and
- * copy-to-clipboard RuneLite configs. See TEAM-BRIEF-RESOURCES.md for the
- * DATA CONTRACT this builds against.
+ * copy-to-clipboard RuneLite configs.
  */
-const Resources = () => {
-  const {
-    loading,
-    error,
-    groupedCategories,
-    selectedCategory,
-    selectedCategoryId,
-    selectCategory,
-    searchQuery,
-    setSearchQuery,
-    isSearching,
-    searchResults,
-  } = useResources();
+function Resources(): React.JSX.Element {
+  const resources = useResources();
+  const { error, selectCategory, setSearchQuery, searchQuery } = resources;
 
-  const handleJumpToCategory = (categoryId: string) => {
+  const handleJumpToCategory = (categoryId: string): void => {
     selectCategory(categoryId);
     setSearchQuery('');
   };
-
-  if (loading) {
-    return (
-      <PageLayout title="Resources" align="center">
-        <CircularProgress sx={{ color: appColors.accent }} />
-        <Typography variant="body2" sx={{ color: textSecondary, mt: 2 }}>
-          Loading resources…
-        </Typography>
-      </PageLayout>
-    );
-  }
 
   if (error) {
     return (
@@ -56,25 +32,7 @@ const Resources = () => {
 
   return (
     <PageLayout title="Resources" maxWidth="full">
-      <TextField
-        placeholder="Search guides, markers, tools…"
-        value={searchQuery}
-        onChange={(e) => setSearchQuery(e.target.value)}
-        size="small"
-        fullWidth
-        sx={{ maxWidth: 480, ...searchInputSx }}
-        slotProps={{
-          input: {
-            startAdornment: (
-              <InputAdornment position="start">
-                <SearchIcon sx={{ color: textSecondary }} />
-              </InputAdornment>
-            ),
-          },
-
-          htmlInput: { 'aria-label': 'Search resources by title or description' },
-        }}
-      />
+      <ResourceSearchField value={searchQuery} onChange={setSearchQuery} />
       <Box
         sx={{
           display: 'flex',
@@ -85,48 +43,24 @@ const Resources = () => {
         }}
       >
         <CategoryNav
-          groupedCategories={groupedCategories}
-          selectedCategoryId={selectedCategoryId}
+          groupedCategories={resources.groupedCategories}
+          selectedCategoryId={resources.selectedCategoryId}
           onSelect={handleJumpToCategory}
         />
-
         <Box sx={{ flexGrow: 1, minWidth: 0, width: '100%' }}>
-          {isSearching ? (
+          {resources.isSearching ? (
             <SearchResults
-              results={searchResults}
+              results={resources.searchResults}
               query={searchQuery.trim()}
               onJumpToCategory={handleJumpToCategory}
             />
-          ) : selectedCategory ? (
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-              <Typography
-                variant="h6"
-                sx={{ fontFamily: "'DM Sans', sans-serif", fontWeight: 700, color: textPrimary }}
-              >
-                {selectedCategory.name}
-              </Typography>
-              {selectedCategory.sections.length === 0 ? (
-                <Typography variant="body2" sx={{ color: textSecondary }}>
-                  No resources in this category yet.
-                </Typography>
-              ) : (
-                selectedCategory.sections.map((section) => (
-                  <SectionGroup
-                    key={`${selectedCategory.id}-${section.kind}-${section.title}`}
-                    section={section}
-                  />
-                ))
-              )}
-            </Box>
           ) : (
-            <Typography variant="body2" sx={{ color: textSecondary }}>
-              No categories available yet.
-            </Typography>
+            <CategoryContent category={resources.selectedCategory} />
           )}
         </Box>
       </Box>
     </PageLayout>
   );
-};
+}
 
 export default Resources;

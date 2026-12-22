@@ -4,10 +4,9 @@ import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import ErrorIcon from '@mui/icons-material/Error';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutlineOutlined';
 import { textSecondary } from '../TeamDrafter/teamDrafterStyles';
-import { DependencyStatus, ServiceHealth } from './useBingoOverview';
-
-const fmt = (iso: string | null | undefined) =>
-  iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+import type { ReactElement } from 'react';
+import type { DependencyStatus, ServiceHealth } from './bingoOverviewTypes';
+import { formatDateTime } from './formatDateTime';
 
 // Status is a fixed, reserved palette — never reused for series/categorical
 // color, always icon + label so state never rides on color alone. These are
@@ -22,7 +21,7 @@ const STATUS_META: Record<
   unknown: { label: 'Unknown', color: 'text.secondary', icon: HelpOutlineIcon },
 };
 
-const ServiceTile = ({ service }: { service: ServiceHealth }) => {
+function ServiceTile({ service }: { service: ServiceHealth }): ReactElement {
   const meta = STATUS_META[service.status];
   const Icon = meta.icon;
 
@@ -57,13 +56,13 @@ const ServiceTile = ({ service }: { service: ServiceHealth }) => {
               whiteSpace: 'nowrap',
             }}
           >
-            {service.detail ?? `Checked ${fmt(service.checkedAt)}`}
+            {service.detail ?? `Checked ${formatDateTime(service.checkedAt)}`}
           </Typography>
         </Tooltip>
       </CardContent>
     </Card>
   );
-};
+}
 
 export type DependencyHealthSectionProps = {
   health: ServiceHealth[];
@@ -74,7 +73,10 @@ export type DependencyHealthSectionProps = {
  * Dependency status — discrete states, not a magnitude, so this is status
  * tiles rather than a chart (per dataviz's "is it even a chart?" table).
  */
-export const DependencyHealthSection = ({ health, healthError }: DependencyHealthSectionProps) => {
+export function DependencyHealthSection({
+  health,
+  healthError,
+}: DependencyHealthSectionProps): ReactElement {
   if (healthError) {
     return (
       <Alert severity="warning" sx={{ width: '100%' }}>
@@ -98,4 +100,4 @@ export const DependencyHealthSection = ({ health, healthError }: DependencyHealt
       ))}
     </Box>
   );
-};
+}

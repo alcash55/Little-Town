@@ -8,7 +8,7 @@ interface SectionGroupProps {
 }
 
 /** One section (e.g. "Guides & videos") within a category, with its items. */
-const SectionGroup = ({ section }: SectionGroupProps) => {
+const SectionGroup = ({ section }: SectionGroupProps): React.JSX.Element => {
   return (
     <Box component="section" aria-labelledby={`section-${section.kind}-${section.title}`}>
       <Typography

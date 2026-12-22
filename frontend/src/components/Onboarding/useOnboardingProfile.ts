@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { fetchWithAuth } from '../../utils/fetchWithAuth';
+import { getApiOrigin } from '../../utils/getApiOrigin';
+import type { JsonValue } from '../../utils/JsonValue';
 
-const BASE_URL = `${import.meta.env.VITE_BASEURL || 'http://localhost:8081'}/api/bingo`;
+const BASE_URL = `${getApiOrigin()}/api/bingo`;
 
 export type OnboardingProfile = {
   loading: boolean;
@@ -30,83 +32,113 @@ const INITIAL: OnboardingProfile = {
   settled: false,
 };
 
-type MyTeamDataJson = {
-  data?: {
-    teamId?: string | null;
-    teamName?: string;
-    players?: Array<{ rsn: string }>;
-  };
+type FetchResult =
+  { kind: 'loaded'; profile: OnboardingProfile } | { kind: 'failed'; message: string };
+
+const NO_ACTIVE_BINGO: OnboardingProfile = {
+  loading: false,
+  error: null,
+  teamId: null,
+  teamName: null,
+  rsns: [],
+  settled: true,
 };
 
+function readField(value: JsonValue | undefined, key: string): JsonValue | undefined {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  return value[key];
+}
+
+function readRsns(players: JsonValue | undefined): string[] {
+  if (!Array.isArray(players)) return [];
+  const rsns: string[] = [];
+  for (const player of players) {
+    const rsn = readField(player, 'rsn');
+    if (typeof rsn === 'string') rsns.push(rsn);
+  }
+  return rsns;
+}
+
+function parseProfile(json: JsonValue): OnboardingProfile {
+  const data = readField(json, 'data');
+  const teamId = readField(data, 'teamId');
+  const teamName = readField(data, 'teamName');
+  const hasTeam = typeof teamId === 'string' && teamId !== '';
+  return {
+    loading: false,
+    error: null,
+    teamId: typeof teamId === 'string' ? teamId : null,
+    teamName: hasTeam && typeof teamName === 'string' ? teamName : null,
+    rsns: readRsns(readField(data, 'players')),
+    settled: true,
+  };
+}
+
+async function readErrorMessage(res: Response): Promise<string> {
+  const json: JsonValue = await res.json().catch(() => ({}));
+  const message = readField(json, 'error');
+  return typeof message === 'string' ? message : res.statusText;
+}
+
 /**
- * Fetches the real `/api/bingo/my-team-data` endpoint (not mocked — it
+ * Never rejects: a network or HTTP failure comes back as `failed` so the
+ * caller has one place to apply state.
+ */
+async function fetchOnboardingProfile(): Promise<FetchResult> {
+  try {
+    const res = await fetchWithAuth(`${BASE_URL}/my-team-data`);
+    // No active bingo is a normal state pre-season, not an error the
+    // wizard should alarm the user with.
+    if (res.status === 404) return { kind: 'loaded', profile: NO_ACTIVE_BINGO };
+    if (!res.ok) return { kind: 'failed', message: await readErrorMessage(res) };
+    const json: JsonValue = await res.json();
+    return { kind: 'loaded', profile: parseProfile(json) };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Failed to load your profile.';
+    return { kind: 'failed', message };
+  }
+}
+
+function applyResult(result: FetchResult): (prev: OnboardingProfile) => OnboardingProfile {
+  if (result.kind === 'loaded') return () => result.profile;
+  return (prev) => ({ ...prev, loading: false, settled: true, error: result.message });
+}
+
+interface SettledProfile {
+  /** The `linkedRsn` the fetch was started for, so a change shows as loading again. */
+  fetchedFor: string | null;
+  profile: OnboardingProfile;
+}
+
+/**
+ * Fetches the real `/api/bingo/my-team-data` endpoint (not mocked, it
  * already exists and is used by TeamData.tsx) for the RSN/Team onboarding
  * steps. Only fetches while `enabled` (the wizard is open).
+ *
+ * `loading` is derived from whether the stored result matches the current
+ * `linkedRsn`, so the effect only sets state once the response arrives.
  */
-export const useOnboardingProfile = (
+export function useOnboardingProfile(
   enabled: boolean,
   linkedRsn: string | null = null,
-): OnboardingProfile => {
-  const [state, setState] = useState<OnboardingProfile>(INITIAL);
+): OnboardingProfile {
+  const [settled, setSettled] = useState<SettledProfile>({ fetchedFor: null, profile: INITIAL });
 
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
-    setState((s) => ({ ...s, loading: true, error: null }));
-
-    (async () => {
-      try {
-        const res = await fetchWithAuth(`${BASE_URL}/my-team-data`);
-
-        // No active bingo is a normal state pre-season, not an error the
-        // wizard should alarm the user with.
-        if (res.status === 404) {
-          if (!cancelled) {
-            setState({
-              loading: false,
-              error: null,
-              teamId: null,
-              teamName: null,
-              rsns: [],
-              settled: true,
-            });
-          }
-          return;
-        }
-
-        if (!res.ok) {
-          const json = await res.json().catch(() => ({} as { error?: string }));
-          throw new Error(json.error ?? res.statusText);
-        }
-
-        const json: MyTeamDataJson = await res.json();
-        const data = json.data;
-        if (!cancelled) {
-          setState({
-            loading: false,
-            error: null,
-            teamId: data?.teamId ?? null,
-            teamName: data?.teamId ? data.teamName ?? null : null,
-            rsns: (data?.players ?? []).map((p) => p.rsn),
-            settled: true,
-          });
-        }
-      } catch (e) {
-        if (!cancelled) {
-          setState((s) => ({
-            ...s,
-            loading: false,
-            settled: true,
-            error: e instanceof Error ? e.message : 'Failed to load your profile.',
-          }));
-        }
-      }
-    })();
-
+    void fetchOnboardingProfile().then((result) => {
+      if (cancelled) return;
+      setSettled((prev) => ({
+        fetchedFor: linkedRsn ?? '',
+        profile: applyResult(result)(prev.profile),
+      }));
+    });
     return () => {
       cancelled = true;
     };
   }, [enabled, linkedRsn]);
 
-  return state;
-};
+  const stale = enabled && settled.fetchedFor !== (linkedRsn ?? '');
+  return stale ? { ...settled.profile, loading: true, error: null } : settled.profile;
+}

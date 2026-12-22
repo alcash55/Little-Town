@@ -1,10 +1,11 @@
+import type { ReactElement } from 'react';
 import { Box, Typography } from '@mui/material';
 import PageLayout from '../../../../layout/PageLayout/PageLayout';
 import { textSecondary } from '../TeamDrafter/teamDrafterStyles';
 import { useMaintenance } from './useMaintenance';
 import { MaintenanceJobCard } from './MaintenanceJobCard';
 
-const Maintenance = () => {
+const Maintenance = (): ReactElement => {
   const {
     jobs,
     running,

@@ -1,5 +1,5 @@
 import type { Plugin } from 'vite';
-import { resolveClanProfile } from '../config/clanProfiles';
+import { resolveClanProfile } from '../config/resolveClanProfile';
 
 export function clanBrandingPlugin(): Plugin {
   let profile = resolveClanProfile(undefined);

@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import {
   Alert,
   Box,
@@ -5,37 +6,18 @@ import {
   Card,
   CardContent,
   CircularProgress,
-  FormControl,
-  InputLabel,
-  MenuItem,
-  Select,
   Stack,
   Typography,
 } from '@mui/material';
 import PersonAddAlt1Icon from '@mui/icons-material/PersonAddAlt1';
-import { BingoPlayer } from '../TeamDrafter/useTeamDrafter';
-import {
-  selectSx,
-  subtleBorder,
-  textPrimary,
-  textSecondary,
-} from '../TeamDrafter/teamDrafterStyles';
+import type { BingoPlayer } from '../TeamDrafter/useTeamDrafter';
+import { subtleBorder, textPrimary, textSecondary } from '../TeamDrafter/teamDrafterStyles';
 import { appColors } from '../../../../layout/Theme';
-import { UnattributedSubmission } from './useScreenshotSubmission';
+import { formatSubmissionTime } from './formatSubmissionTime';
+import type { UnattributedSubmission } from './screenshotTypes';
+import { SubmissionSelect } from './SubmissionSelect';
 
-const fmt = (iso: string | null) =>
-  iso
-    ? new Date(iso).toLocaleString(undefined, {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit',
-        timeZoneName: 'short',
-      })
-    : '—';
-
-export type UnattributedCardProps = {
+export interface UnattributedCardProps {
   submission: UnattributedSubmission;
   players: BingoPlayer[];
   playerId: string | undefined;
@@ -44,13 +26,85 @@ export type UnattributedCardProps = {
   isAttributing: boolean;
   error?: string;
   onDismissError: () => void;
-};
+}
+
+function SubmissionSummary({ submission }: { submission: UnattributedSubmission }): ReactElement {
+  const approvedAt = submission.approvedAt ? formatSubmissionTime(submission.approvedAt) : '—';
+  return (
+    <Stack spacing={0.25}>
+      <Typography variant="body2" sx={{ fontWeight: 600, color: textPrimary }}>
+        {submission.tileTask ?? 'Unknown tile'}
+      </Typography>
+      <Typography variant="caption" sx={{ color: textSecondary }}>
+        {submission.teamName ?? 'Unassigned team'} · approved {approvedAt}
+      </Typography>
+      <Typography variant="caption" sx={{ color: textSecondary }}>
+        Submitted by {submission.submittedBy}
+      </Typography>
+    </Stack>
+  );
+}
+
+function ScreenshotLink({
+  submission,
+}: {
+  submission: UnattributedSubmission;
+}): ReactElement | null {
+  if (!submission.imageUrl) return null;
+  return (
+    <Box
+      component="a"
+      href={submission.imageUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`Open full-size screenshot submitted by ${submission.submittedBy}`}
+      sx={{ color: appColors.accent, fontSize: 13 }}
+    >
+      View screenshot
+    </Box>
+  );
+}
+
+interface AttributeButtonProps {
+  isAttributing: boolean;
+  disabled: boolean;
+  onClick: () => void;
+}
+
+function AttributeButton({ isAttributing, disabled, onClick }: AttributeButtonProps): ReactElement {
+  return (
+    <Button
+      variant="outlined"
+      color="success"
+      fullWidth
+      disabled={disabled}
+      onClick={onClick}
+      startIcon={
+        isAttributing ? (
+          <CircularProgress size={16} sx={{ color: 'inherit' }} />
+        ) : (
+          <PersonAddAlt1Icon />
+        )
+      }
+      sx={{
+        mt: 'auto',
+        pt: 1,
+        borderTop: `1px solid ${subtleBorder}`,
+        '&.Mui-disabled': {
+          color: 'rgba(255,255,255,0.38)',
+          borderColor: 'rgba(255,255,255,0.18)',
+        },
+      }}
+    >
+      {isAttributing ? 'Saving…' : 'Attribute'}
+    </Button>
+  );
+}
 
 /**
- * Backfill row for the attribution gap (bug-report investigation, H1): an
- * approved submission that never got a player picked. Smaller than
- * ScreenshotCard (no tile/team pickers — those were already decided at
- * approval time and are read-only here), but the same visual language.
+ * Backfill row for an approved submission that never got a player picked.
+ * Smaller than ScreenshotCard: the tile and team were decided at approval
+ * time and are read-only here, but the visual language is the same.
  */
 export function UnattributedCard({
   submission,
@@ -61,7 +115,7 @@ export function UnattributedCard({
   isAttributing,
   error,
   onDismissError,
-}: UnattributedCardProps) {
+}: UnattributedCardProps): ReactElement {
   const teamPlayers = submission.teamId
     ? players.filter((p) => p.team_id === submission.teamId)
     : [];
@@ -69,86 +123,31 @@ export function UnattributedCard({
   return (
     <Card sx={{ width: '100%', maxWidth: 380, display: 'flex', flexDirection: 'column' }}>
       <CardContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, flexGrow: 1 }}>
-        <Stack spacing={0.25}>
-          <Typography variant="body2" sx={{ fontWeight: 600, color: textPrimary }}>
-            {submission.tileTask ?? 'Unknown tile'}
-          </Typography>
-          <Typography variant="caption" sx={{ color: textSecondary }}>
-            {submission.teamName ?? 'Unassigned team'} · approved {fmt(submission.approvedAt)}
-          </Typography>
-          <Typography variant="caption" sx={{ color: textSecondary }}>
-            Submitted by {submission.submittedBy}
-          </Typography>
-        </Stack>
-
-        {submission.imageUrl && (
-          <Box
-            component="a"
-            href={submission.imageUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`Open full-size screenshot submitted by ${submission.submittedBy}`}
-            sx={{ color: appColors.accent, fontSize: 13 }}
-          >
-            View screenshot
-          </Box>
-        )}
-
-        <FormControl size="small" fullWidth disabled={isAttributing || teamPlayers.length === 0}>
-          <InputLabel id={`attribute-player-label-${submission.id}`} sx={{ color: textSecondary }}>
-            Player
-          </InputLabel>
-          <Select
-            labelId={`attribute-player-label-${submission.id}`}
-            label="Player"
-            value={playerId ?? ''}
-            onChange={(e) => onPlayerChange(e.target.value)}
-            sx={{ ...selectSx, width: '100%' }}
-          >
-            {teamPlayers.map((player) => (
-              <MenuItem key={player.id} value={player.id}>
-                {player.rsn}
-              </MenuItem>
-            ))}
-          </Select>
-        </FormControl>
+        <SubmissionSummary submission={submission} />
+        <ScreenshotLink submission={submission} />
+        <SubmissionSelect
+          labelId={`attribute-player-label-${submission.id}`}
+          label="Player"
+          value={playerId}
+          options={teamPlayers.map((player) => ({ id: player.id, label: player.rsn }))}
+          disabled={isAttributing || teamPlayers.length === 0}
+          onChange={onPlayerChange}
+        />
         {teamPlayers.length === 0 && (
           <Typography variant="caption" sx={{ color: textSecondary }}>
             No players registered on this team.
           </Typography>
         )}
-
         {error && (
           <Alert severity="error" onClose={onDismissError}>
             {error}
           </Alert>
         )}
-
-        <Button
-          variant="outlined"
-          color="success"
-          fullWidth
+        <AttributeButton
+          isAttributing={isAttributing}
           disabled={isAttributing || !playerId}
           onClick={onAttribute}
-          startIcon={
-            isAttributing ? (
-              <CircularProgress size={16} sx={{ color: 'inherit' }} />
-            ) : (
-              <PersonAddAlt1Icon />
-            )
-          }
-          sx={{
-            mt: 'auto',
-            pt: 1,
-            borderTop: `1px solid ${subtleBorder}`,
-            '&.Mui-disabled': {
-              color: 'rgba(255,255,255,0.38)',
-              borderColor: 'rgba(255,255,255,0.18)',
-            },
-          }}
-        >
-          {isAttributing ? 'Saving…' : 'Attribute'}
-        </Button>
+        />
       </CardContent>
     </Card>
   );

@@ -1,3 +1,6 @@
+import { HTTP_FORBIDDEN, HTTP_UNAUTHORIZED } from './httpStatus';
+import type { JsonValue } from './JsonValue';
+
 /**
  * Formats a failed `fetchWithAuth`/`fetch` Response into a user-facing (and
  * log-facing) message that always carries the HTTP status and, where
@@ -28,27 +31,30 @@ export interface ApiErrorInfo {
   isPermissionError: boolean;
 }
 
-const extractBodyMessage = (body: unknown): string | null => {
-  if (!body || typeof body !== 'object') return null;
-  const record = body as Record<string, unknown>;
-  if (typeof record.error === 'string' && record.error.trim()) return record.error;
-  if (typeof record.message === 'string' && record.message.trim()) return record.message;
+function extractBodyMessage(body: JsonValue): string | null {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
+  if (typeof body.error === 'string' && body.error.trim()) return body.error;
+  if (typeof body.message === 'string' && body.message.trim()) return body.message;
   return null;
-};
+}
+
+async function readBodyMessage(response: Response): Promise<string | null> {
+  try {
+    // `.clone()` so a caller that also wants the raw body isn't left with an
+    // already-consumed stream.
+    const body: JsonValue = await response.clone().json();
+    return extractBodyMessage(body);
+  } catch {
+    // No JSON body (or not JSON at all): the caller falls back to defaultReason.
+    return null;
+  }
+}
 
 export async function describeApiError(
   response: Response,
   defaultReason = 'Request failed',
 ): Promise<ApiErrorInfo> {
-  let bodyMessage: string | null = null;
-  try {
-    // `.clone()` so a caller that also wants the raw body isn't left with an
-    // already-consumed stream.
-    const body: unknown = await response.clone().json();
-    bodyMessage = extractBodyMessage(body);
-  } catch {
-    // No JSON body (or not JSON at all) — fall through to defaultReason.
-  }
+  const bodyMessage = await readBodyMessage(response);
 
   const reason = bodyMessage ?? defaultReason;
 
@@ -56,6 +62,6 @@ export async function describeApiError(
     status: response.status,
     bodyMessage,
     message: `${reason} (HTTP ${response.status})`,
-    isPermissionError: response.status === 401 || response.status === 403,
+    isPermissionError: response.status === HTTP_UNAUTHORIZED || response.status === HTTP_FORBIDDEN,
   };
 }

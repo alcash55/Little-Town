@@ -11,13 +11,13 @@ interface Props {
   onNavigateAway: () => void;
 }
 
-const TeamStep = ({ profile, onNavigateAway }: Props) => {
+const TeamStep = ({ profile, onNavigateAway }: Props): React.JSX.Element => {
   const navigate = useNavigate();
   const { loading, teamName } = profile;
 
   const go = (path: string) => {
     onNavigateAway();
-    navigate(path);
+    void navigate(path);
   };
 
   return (

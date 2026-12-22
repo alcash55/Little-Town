@@ -1,5 +1,5 @@
 import type { HtmlTagDescriptor, Plugin } from 'vite';
-import { resolveClanProfile } from '../config/clanProfiles';
+import { resolveClanProfile } from '../config/resolveClanProfile';
 
 // Cloudflare Web Analytics site token. It's public, meant to ship to every
 // browser, unlike a secret key. One call site: vite.config.ts pulls this in

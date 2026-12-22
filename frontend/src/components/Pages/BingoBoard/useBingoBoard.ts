@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { fetchWithAuth } from '../../../utils/fetchWithAuth';
+import { getApiOrigin } from '../../../utils/getApiOrigin';
 
-const BASE_URL = `${import.meta.env.VITE_BASEURL || 'http://localhost:8081'}/api/bingo`;
+const BASE_URL = `${getApiOrigin()}/api/bingo`;
 
 // TEAM-BRIEF.md Sprint 7, Track A item 1 (frozen contract), EXTENDED
 // additively in Sprint 8, Track A item 4 and Sprint 13, Track A item 1:
@@ -78,32 +79,59 @@ export type BingoBoardState =
       tiles: BingoBoardTile[];
     };
 
-export const useBingoBoard = () => {
+export type ActiveBingoBoard = Extract<BingoBoardState, { active: true }>;
+
+export interface UseBingoBoardResult {
+  board: BingoBoardState | null;
+  loading: boolean;
+  error: string | null;
+  refetch: () => Promise<void>;
+}
+
+type BoardResult = { kind: 'loaded'; board: BingoBoardState } | { kind: 'failed'; message: string };
+
+/** Never rejects: failures come back as `failed` so callers apply state in one place. */
+async function loadBoard(): Promise<BoardResult> {
+  try {
+    const res = await fetchWithAuth(`${BASE_URL}/board`);
+    if (!res.ok) {
+      throw new Error(`Failed to load the bingo board (${res.status}).`);
+    }
+    const board: BingoBoardState = await res.json();
+    return { kind: 'loaded', board };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Failed to load the bingo board.';
+    return { kind: 'failed', message };
+  }
+}
+
+export function useBingoBoard(): UseBingoBoardResult {
   const [board, setBoard] = useState<BingoBoardState | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchBoard = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetchWithAuth(`${BASE_URL}/board`);
-      if (!res.ok) {
-        throw new Error(`Failed to load the bingo board (${res.status}).`);
-      }
-      const json: BingoBoardState = await res.json();
-      setBoard(json);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load the bingo board.');
-      setBoard(null);
-    } finally {
-      setLoading(false);
-    }
+  const applyResult = useCallback((result: BoardResult) => {
+    setBoard(result.kind === 'loaded' ? result.board : null);
+    setError(result.kind === 'failed' ? result.message : null);
+    setLoading(false);
   }, []);
 
-  useEffect(() => {
-    void fetchBoard();
-  }, [fetchBoard]);
+  const refetch = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    applyResult(await loadBoard());
+  }, [applyResult]);
 
-  return { board, loading, error, refetch: fetchBoard };
-};
+  // `loading` starts true, so the first load has no state to reset before it settles.
+  useEffect(() => {
+    let active = true;
+    void loadBoard().then((result) => {
+      if (active) applyResult(result);
+    });
+    return () => {
+      active = false;
+    };
+  }, [applyResult]);
+
+  return { board, loading, error, refetch };
+}

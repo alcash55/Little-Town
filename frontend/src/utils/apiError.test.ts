@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { describeApiError } from './apiError';
+import type { JsonValue } from './JsonValue';
 
-const jsonResponse = (status: number, body: unknown) =>
+const jsonResponse = (status: number, body: JsonValue) =>
   new Response(JSON.stringify(body), { status });
 
 describe('describeApiError — error-message formatting (bug-report investigation, prod incident)', () => {

@@ -1,7 +1,7 @@
-import { Box, Button, LinearProgress, Stack, Typography } from '@mui/material';
-import LoginIcon from '@mui/icons-material/Login';
+import { Box, Typography } from '@mui/material';
 import { useLoginModal } from '../../LoginModal/useLoginModal';
-import { BingoBoardInfo, BingoBoardTeam } from './useBingoBoard';
+import { BingoBoardProgress } from './BingoBoardProgress';
+import type { BingoBoardInfo, BingoBoardTeam } from './useBingoBoard';
 
 export interface BingoBoardHeaderProps {
   bingo: BingoBoardInfo;
@@ -10,14 +10,19 @@ export interface BingoBoardHeaderProps {
   totalCount: number;
 }
 
-export const BingoBoardHeader = ({
+function boardCaption(myTeam: BingoBoardTeam | null, signedIn: boolean): string {
+  if (myTeam) return `${myTeam.name} · Checked tiles are completed by your team.`;
+  if (signedIn) return 'No team assigned yet. Explore the board while you wait for the draft.';
+  return "Viewing as a guest. Log in to highlight your team's progress.";
+}
+
+export function BingoBoardHeader({
   bingo,
   myTeam,
   completedCount,
   totalCount,
-}: BingoBoardHeaderProps) => {
-  const { user, openLogin, prefetchLoginModal } = useLoginModal();
-  const pct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+}: BingoBoardHeaderProps): React.JSX.Element {
+  const { user } = useLoginModal();
   return (
     <Box
       sx={{
@@ -47,37 +52,10 @@ export const BingoBoardHeader = ({
           {bingo.name}
         </Typography>
         <Typography variant="caption" color="text.secondary">
-          {myTeam
-            ? `${myTeam.name} · Checked tiles are completed by your team.`
-            : user
-            ? 'No team assigned yet. Explore the board while you wait for the draft.'
-            : "Viewing as a guest. Log in to highlight your team's progress."}
+          {boardCaption(myTeam, Boolean(user))}
         </Typography>
       </Box>
-      {myTeam ? (
-        <Stack spacing={0.75} sx={{ width: { xs: '100%', sm: 200 }, flexShrink: 0 }}>
-          <Typography variant="caption" color="text.secondary">
-            Your progress · {completedCount} / {totalCount}
-          </Typography>
-          <LinearProgress
-            variant="determinate"
-            value={pct}
-            aria-label={`${myTeam.name} has completed ${completedCount} of ${totalCount} tiles`}
-            sx={{ height: 6, borderRadius: 1 }}
-          />
-        </Stack>
-      ) : (
-        !user && (
-          <Button
-            size="small"
-            startIcon={<LoginIcon fontSize="small" />}
-            onClick={openLogin}
-            onMouseEnter={prefetchLoginModal}
-          >
-            Log in
-          </Button>
-        )
-      )}
+      <BingoBoardProgress myTeam={myTeam} completedCount={completedCount} totalCount={totalCount} />
     </Box>
   );
-};
+}

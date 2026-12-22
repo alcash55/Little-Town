@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { appColors } from '../../../../layout/Theme/appColors';
 import { Autocomplete, CircularProgress, TextField } from '@mui/material';
 
@@ -31,41 +32,43 @@ export type TileTaskAutocompleteProps = {
  * the original "typed text doesn't have to exactly match an option" contract
  * (e.g. a Drops item missing from the wiki price mapping).
  */
-export const TileTaskAutocomplete = ({
+export function TileTaskAutocomplete({
   id,
   label,
   value,
   onChange,
   options,
   loading,
-}: TileTaskAutocompleteProps) => (
-  <Autocomplete
-    id={id}
-    freeSolo
-    value={value}
-    inputValue={value}
-    onChange={(_, newValue) => onChange(newValue ?? '')}
-    onInputChange={(_, newValue) => onChange(newValue)}
-    options={options}
-    loading={loading}
-    sx={{ width: '100%' }}
-    renderInput={(params) => (
-      <TextField
-        {...params}
-        label={label}
-        slotProps={{
-          ...params.slotProps,
-          input: {
-            ...params.slotProps.input,
-            endAdornment: (
-              <>
-                {loading && <CircularProgress sx={{ color: appColors.accent }} size={20} />}
-                {params.slotProps.input.endAdornment}
-              </>
-            ),
-          },
-        }}
-      />
-    )}
-  />
-);
+}: TileTaskAutocompleteProps): ReactElement {
+  return (
+    <Autocomplete
+      id={id}
+      freeSolo
+      value={value}
+      inputValue={value}
+      onChange={(_, newValue) => onChange(newValue ?? '')}
+      onInputChange={(_, newValue) => onChange(newValue)}
+      options={options}
+      loading={loading}
+      sx={{ width: '100%' }}
+      renderInput={(params) => (
+        <TextField
+          {...params}
+          label={label}
+          slotProps={{
+            ...params.slotProps,
+            input: {
+              ...params.slotProps.input,
+              endAdornment: (
+                <>
+                  {loading && <CircularProgress sx={{ color: appColors.accent }} size={20} />}
+                  {params.slotProps.input.endAdornment}
+                </>
+              ),
+            },
+          }}
+        />
+      )}
+    />
+  );
+}

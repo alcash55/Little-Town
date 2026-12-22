@@ -25,7 +25,7 @@ interface ProtectedRouteProps {
  *
  * In development (bun dev), all routes are accessible without auth.
  */
-export const ProtectedRoute = ({ children, allowedRoles }: ProtectedRouteProps) => {
+export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps): React.JSX.Element {
   // Hooks run unconditionally, even in the dev bypass below — a component
   // can't call hooks behind an early return without breaking React's hook
   // order guarantee (caught by the eslint-plugin-react-hooks rule added in
@@ -58,4 +58,4 @@ export const ProtectedRoute = ({ children, allowedRoles }: ProtectedRouteProps) 
   }
 
   return children;
-};
+}

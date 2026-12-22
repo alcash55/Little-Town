@@ -1,1 +1,2 @@
-export { OnboardingProvider, useOnboarding } from './useOnboarding';
+export { OnboardingProvider } from './OnboardingProvider';
+export { useOnboarding } from './useOnboarding';

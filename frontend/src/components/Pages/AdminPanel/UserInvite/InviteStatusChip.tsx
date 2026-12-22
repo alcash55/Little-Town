@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { Chip } from '@mui/material';
 import { InviteStatus } from './useUserInvite';
 
@@ -12,7 +13,7 @@ interface Props {
   status: InviteStatus;
 }
 
-const InviteStatusChip = ({ status }: Props) => {
+const InviteStatusChip = ({ status }: Props): ReactElement => {
   const style = STATUS_STYLES[status];
   return (
     <Chip

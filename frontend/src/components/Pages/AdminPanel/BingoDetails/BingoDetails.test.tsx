@@ -151,8 +151,11 @@ describe('event date picker integration', () => {
     await screen.findByDisplayValue('Picker regression');
     const dates = screen.getAllByRole('group', { name: /^(Start|End)/ });
     expect(dates).toHaveLength(2);
-    expect(within(dates[0]).getByRole('spinbutton', { name: 'Day' }).textContent).toBe('10');
-    expect(within(dates[1]).getByRole('spinbutton', { name: 'Day' }).textContent).toBe('20');
+    const startGroup = dates.at(0);
+    const endGroup = dates.at(1);
+    if (!startGroup || !endGroup) throw new Error('Expected start and end date groups');
+    expect(within(startGroup).getByRole('spinbutton', { name: 'Day' }).textContent).toBe('10');
+    expect(within(endGroup).getByRole('spinbutton', { name: 'Day' }).textContent).toBe('20');
     for (const group of dates) {
       expect(group.getAttribute('aria-invalid')).not.toBe('true');
       expect(group.querySelector('input')?.required).toBe(true);

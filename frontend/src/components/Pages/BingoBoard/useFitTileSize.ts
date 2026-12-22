@@ -43,13 +43,11 @@ export function useFitTileSize(
 ): number | null {
   const theme = useTheme();
   const isDesktop = useMediaQuery(theme.breakpoints.up('sm'));
-  const [tileSize, setTileSize] = useState<number | null>(null);
+  const [measured, setMeasured] = useState<number | null>(null);
+  const active = isDesktop && enabled;
 
   useEffect(() => {
-    if (!isDesktop || !enabled) {
-      setTileSize(null);
-      return;
-    }
+    if (!active) return;
     const el = containerRef.current;
     if (!el) return;
 
@@ -66,7 +64,7 @@ export function useFitTileSize(
       const byWidth = (availableWidth - (columns - 1) * gapPx) / columns;
       const fit = Math.floor(Math.min(byHeight, byWidth));
 
-      setTileSize(fit < minTileSize ? null : Math.min(fit, maxTileSize));
+      setMeasured(fit < minTileSize ? null : Math.min(fit, maxTileSize));
     };
 
     recompute();
@@ -77,7 +75,8 @@ export function useFitTileSize(
       observer.disconnect();
       window.removeEventListener('resize', recompute);
     };
-  }, [isDesktop, enabled, containerRef, columns, rows, gapPx, minTileSize, maxTileSize]);
+  }, [active, containerRef, columns, rows, gapPx, minTileSize, maxTileSize]);
 
-  return tileSize;
+  // Derived rather than reset in the effect, so leaving desktop drops the size at once.
+  return active ? measured : null;
 }

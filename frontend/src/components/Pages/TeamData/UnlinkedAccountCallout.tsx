@@ -24,7 +24,7 @@ import { useOnboarding } from '../../Onboarding';
  * alone) — those two states have different causes and different fixes, and
  * conflating them is the bug being fixed here.
  */
-export function UnlinkedAccountCallout() {
+export function UnlinkedAccountCallout(): React.JSX.Element {
   const { showIntro, canShowIntro } = useOnboarding();
 
   return (

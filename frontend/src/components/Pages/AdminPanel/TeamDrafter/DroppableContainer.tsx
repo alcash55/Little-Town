@@ -1,4 +1,4 @@
-import React from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { UniqueIdentifier, useDroppable } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { Box, Card, CardContent, Typography } from '@mui/material';
@@ -14,8 +14,8 @@ export function DroppableContainer({
   id: UniqueIdentifier;
   label: string;
   items: UniqueIdentifier[];
-  children?: React.ReactNode;
-}) {
+  children?: ReactNode;
+}): ReactElement {
   const { setNodeRef, isOver } = useDroppable({ id });
 
   return (

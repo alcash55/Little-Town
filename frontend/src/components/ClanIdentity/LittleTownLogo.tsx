@@ -1,6 +1,6 @@
 import { Box } from '@mui/material';
 import logo from '../../assets/Images/Little_Town.png';
-export function LittleTownLogo({ hero = false }: { hero?: boolean }) {
+export function LittleTownLogo({ hero = false }: { hero?: boolean }): React.JSX.Element {
   return (
     <Box
       component="img"

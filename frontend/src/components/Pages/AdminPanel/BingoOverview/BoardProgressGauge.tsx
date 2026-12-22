@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { Box, Typography } from '@mui/material';
 import { Gauge, gaugeClasses } from '@mui/x-charts/Gauge';
 import { appColors } from '../../../../layout/Theme';
@@ -13,7 +14,10 @@ export type BoardProgressGaugeProps = {
  * accent-hue track; the reference arc uses the same subtle border token as
  * the rest of the page's chrome, not a new hardcoded gray.
  */
-export const BoardProgressGauge = ({ pointsScored, pointsPossible }: BoardProgressGaugeProps) => {
+export function BoardProgressGauge({
+  pointsScored,
+  pointsPossible,
+}: BoardProgressGaugeProps): ReactElement {
   if (pointsPossible <= 0) {
     return (
       <Typography variant="body2" sx={{ color: textSecondary, py: 2 }}>
@@ -56,4 +60,4 @@ export const BoardProgressGauge = ({ pointsScored, pointsPossible }: BoardProgre
       </Typography>
     </Box>
   );
-};
+}

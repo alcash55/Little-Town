@@ -15,12 +15,16 @@
  * in useLoginModal.tsx / fetchWithAuth.ts.
  */
 
+import type { JsonValue } from './JsonValue';
+
 const STORAGE_KEY = 'impersonation:target';
 export const IMPERSONATION_CHANGE_EVENT = 'impersonation:change';
 
 export type ImpersonationRole = 'user' | 'admin' | 'moderator';
 
-export interface ImpersonationTarget {
+// A type alias, not an interface: only aliases are assignable to JsonValue's
+// index signature, which the storage guard below needs.
+export type ImpersonationTarget = {
   id: string;
   label: string;
   /**
@@ -33,28 +37,33 @@ export interface ImpersonationTarget {
    * clears it.
    */
   role: ImpersonationRole;
-}
+};
 
-const isImpersonationRole = (value: unknown): value is ImpersonationRole =>
-  value === 'user' || value === 'admin' || value === 'moderator';
+function isImpersonationRole(value: JsonValue | undefined): value is ImpersonationRole {
+  return value === 'user' || value === 'admin' || value === 'moderator';
+}
 
 // Adding `role` above changes the persisted shape — this guard doubles as a
 // migration: any pre-Sprint-10 target left in sessionStorage (id/label only,
 // no role) now fails validation and is dropped by getImpersonationTarget()
 // below instead of silently powering route/sidebar decisions with an
 // `undefined` role.
-const isImpersonationTarget = (value: unknown): value is ImpersonationTarget =>
-  typeof value === 'object' &&
-  value !== null &&
-  typeof (value as { id?: unknown }).id === 'string' &&
-  typeof (value as { label?: unknown }).label === 'string' &&
-  isImpersonationRole((value as { role?: unknown }).role);
+export function isImpersonationTarget(value: JsonValue): value is ImpersonationTarget {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    typeof value.id === 'string' &&
+    typeof value.label === 'string' &&
+    isImpersonationRole(value.role)
+  );
+}
 
-export const getImpersonationTarget = (): ImpersonationTarget | null => {
+export function getImpersonationTarget(): ImpersonationTarget | null {
   const raw = sessionStorage.getItem(STORAGE_KEY);
   if (!raw) return null;
   try {
-    const parsed: unknown = JSON.parse(raw);
+    const parsed: JsonValue = JSON.parse(raw);
     if (isImpersonationTarget(parsed)) return parsed;
     sessionStorage.removeItem(STORAGE_KEY);
     return null;
@@ -62,9 +71,9 @@ export const getImpersonationTarget = (): ImpersonationTarget | null => {
     sessionStorage.removeItem(STORAGE_KEY);
     return null;
   }
-};
+}
 
-export const setImpersonationTarget = (target: ImpersonationTarget | null): void => {
+export function setImpersonationTarget(target: ImpersonationTarget | null): void {
   if (target) {
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(target));
   } else {
@@ -73,6 +82,8 @@ export const setImpersonationTarget = (target: ImpersonationTarget | null): void
   window.dispatchEvent(
     new CustomEvent<ImpersonationTarget | null>(IMPERSONATION_CHANGE_EVENT, { detail: target }),
   );
-};
+}
 
-export const clearImpersonationTarget = (): void => setImpersonationTarget(null);
+export function clearImpersonationTarget(): void {
+  return setImpersonationTarget(null);
+}

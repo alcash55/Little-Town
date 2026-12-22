@@ -10,9 +10,10 @@ vi.mock('../../../utils/fetchWithAuth', () => ({
 }));
 
 import { fetchWithAuth } from '../../../utils/fetchWithAuth';
+import type { JsonValue } from '../../../utils/JsonValue';
 
 const mockedFetchWithAuth = vi.mocked(fetchWithAuth);
-const jsonResponse = (body: unknown, status = 200) =>
+const jsonResponse = (body: JsonValue, status = 200) =>
   new Response(JSON.stringify(body), { status });
 
 beforeEach(() => {

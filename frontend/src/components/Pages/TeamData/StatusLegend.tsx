@@ -10,7 +10,7 @@ const ENTRIES: Array<{ label: string; state: keyof typeof CELL_STATE_META }> = [
 ];
 
 /** Spells out what each icon means once, up front, instead of relying on hover-only tooltips. */
-export function StatusLegend() {
+export function StatusLegend(): React.JSX.Element {
   return (
     <Stack
       direction="row"

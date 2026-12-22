@@ -1,16 +1,6 @@
-import { useEffect, useState } from 'react';
-import {
-  Alert,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
-  TextField,
-  Typography,
-} from '@mui/material';
-import { appColors } from '../../../../layout/Theme';
+import type { ReactElement } from 'react';
+import { Dialog } from '@mui/material';
+import { DeleteBingoForm } from './DeleteBingoForm';
 
 export type DeleteBingoDialogProps = {
   open: boolean;
@@ -27,6 +17,9 @@ export type DeleteBingoDialogProps = {
  * Delete button stays disabled until the typed text is an EXACT match for
  * the bingo's name (case-sensitive, no trimming) — that exact text is what
  * gets sent as the `X-Confirm-Delete` header, never auto-filled.
+ *
+ * The input lives in a child that MUI unmounts when the dialog closes, so
+ * every open starts empty.
  */
 export function DeleteBingoDialog({
   open,
@@ -35,17 +28,7 @@ export function DeleteBingoDialog({
   error,
   onClose,
   onConfirm,
-}: DeleteBingoDialogProps) {
-  const [typed, setTyped] = useState('');
-
-  // Fresh input every time the dialog (re)opens — a stale match from a
-  // previous open must never leave the button pre-enabled.
-  useEffect(() => {
-    if (open) setTyped('');
-  }, [open]);
-
-  const matches = typed === bingoName;
-
+}: DeleteBingoDialogProps): ReactElement {
   return (
     <Dialog
       open={open}
@@ -54,47 +37,13 @@ export function DeleteBingoDialog({
       fullWidth
       aria-labelledby="delete-bingo-dialog-title"
     >
-      <DialogTitle id="delete-bingo-dialog-title">
-        <Typography variant="h6" component="span" sx={{ color: 'error.main' }}>
-          Delete &quot;{bingoName}&quot;?
-        </Typography>
-      </DialogTitle>
-      <DialogContent>
-        <DialogContentText sx={{ color: appColors.textSecondary, mb: 2 }}>
-          This permanently deletes the bingo and everything tied to it — teams, tiles, players,
-          submissions, and any stored screenshots. <strong>This cannot be undone.</strong>
-        </DialogContentText>
-        <DialogContentText sx={{ color: appColors.textSecondary, mb: 1.5 }}>
-          Type the bingo&apos;s name exactly to confirm:
-        </DialogContentText>
-        <TextField
-          autoFocus
-          fullWidth
-          value={typed}
-          onChange={(e) => setTyped(e.target.value)}
-          placeholder={bingoName}
-          label="Bingo name"
-          slotProps={{ htmlInput: { 'aria-label': 'Type the bingo name to confirm deletion' } }}
-        />
-        {error && (
-          <Alert severity="error" sx={{ mt: 2 }}>
-            {error}
-          </Alert>
-        )}
-      </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2.5 }}>
-        <Button onClick={onClose} disabled={deleting} sx={{ color: appColors.textSecondary }}>
-          Cancel
-        </Button>
-        <Button
-          onClick={() => onConfirm(typed)}
-          disabled={!matches || deleting}
-          variant="contained"
-          color="error"
-        >
-          {deleting ? 'Deleting…' : 'Delete Bingo'}
-        </Button>
-      </DialogActions>
+      <DeleteBingoForm
+        bingoName={bingoName}
+        deleting={deleting}
+        error={error}
+        onClose={onClose}
+        onConfirm={onConfirm}
+      />
     </Dialog>
   );
 }

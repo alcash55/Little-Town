@@ -22,7 +22,7 @@ interface LinkButtonProps {
 }
 
 /** External link rendered as a labeled button with an icon per `kind` (R2.d). */
-const LinkButton = ({ link }: LinkButtonProps) => {
+const LinkButton = ({ link }: LinkButtonProps): React.JSX.Element => {
   const Icon = ICONS_BY_KIND[link.kind];
 
   return (

@@ -7,12 +7,16 @@ import { darkTheme } from '../../layout/Theme';
 interface Props {
   loading: boolean;
   children?: ReactNode;
-  [key: string]: any;
   width: number;
   height: number;
 }
 
-export const LoadingContainer = ({ width, height, loading, children, ...rest }: Props) => {
+export function LoadingContainer({
+  width,
+  height,
+  loading,
+  children,
+}: Props): React.JSX.Element {
   if (loading) {
     return (
       <Portal>
@@ -52,5 +56,5 @@ export const LoadingContainer = ({ width, height, loading, children, ...rest }: 
     );
   }
 
-  return <React.Fragment {...rest}>{children}</React.Fragment>;
-};
+  return <>{children}</>;
+}

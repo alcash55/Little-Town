@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { LoginModalProvider, useLoginModal } from './useLoginModal';
+import { LoginModalProvider } from './LoginModalProvider';
+import { useLoginModal } from './useLoginModal';
 import { setImpersonationTarget } from '../../utils/impersonation';
 import { AUTH_SESSION_STORAGE_KEY } from '../../utils/authSession';
 
