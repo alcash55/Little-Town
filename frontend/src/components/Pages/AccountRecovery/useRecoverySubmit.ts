@@ -4,7 +4,7 @@ import type { JsonValue } from '../../../utils/JsonValue';
 import { callRecovery } from './callRecovery';
 import { validateNewPassword } from './validateNewPassword';
 import type { RecoveryForm } from './useRecoveryForm';
-import type { RecoveryState } from './recoveryTypes';
+import { RECOVERY_FIELD_IDS, type InvalidField, type RecoveryState } from './recoveryTypes';
 
 interface SubmitOptions {
   state: RecoveryState;
@@ -12,6 +12,7 @@ interface SubmitOptions {
   form: RecoveryForm;
   setState: (state: RecoveryState) => void;
   setError: (message: string) => void;
+  setInvalidField: (field: InvalidField | null) => void;
 }
 
 interface RecoverySubmit {
@@ -20,7 +21,7 @@ interface RecoverySubmit {
 }
 
 export function useRecoverySubmit(options: SubmitOptions): RecoverySubmit {
-  const { state, token, form, setState, setError } = options;
+  const { state, token, form, setState, setError, setInvalidField } = options;
   const [busy, setBusy] = useState(false);
   const focusedBeforeSubmit = useRef<HTMLElement | null>(null);
 
@@ -38,10 +39,14 @@ export function useRecoverySubmit(options: SubmitOptions): RecoverySubmit {
   async function submit(event: FormEvent): Promise<void> {
     event.preventDefault();
     setError('');
+    setInvalidField(null);
     const isReset = state === 'ready';
     const problem = isReset ? validateNewPassword(form.password, form.confirmation) : null;
     if (problem) {
-      setError(problem);
+      setError(problem.message);
+      setInvalidField(problem.field);
+      // Send keyboard and screen reader users to the field that needs fixing.
+      document.getElementById(RECOVERY_FIELD_IDS[problem.field])?.focus();
       return;
     }
     focusedBeforeSubmit.current =

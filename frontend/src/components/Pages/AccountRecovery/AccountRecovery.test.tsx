@@ -282,7 +282,7 @@ describe('account recovery states', () => {
       type(/^New password/, 'short');
       type(/^Confirm new password/, 'short');
       submitReset();
-      await screen.findByText(/Use at least 12 characters/);
+      expect((await screen.findByRole('alert')).textContent).toBe('Use at least 12 characters.');
       const password = screen.getByLabelText(/^New password/);
       expect(password.getAttribute('aria-invalid')).toBe('true');
       expect(password.getAttribute('aria-describedby')).toBeTruthy();
@@ -293,11 +293,11 @@ describe('account recovery states', () => {
       type(/^New password/, 'short');
       type(/^Confirm new password/, 'short');
       submitReset();
-      await screen.findByText(/Use at least 12 characters/);
+      await screen.findByRole('alert');
       type(/^New password/, 'new secure password');
       type(/^Confirm new password/, 'new secure password');
       submitReset();
-      await waitFor(() => expect(screen.queryByText(/Use at least 12 characters/)).toBeNull());
+      await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
       expect(screen.getByLabelText(/^New password/).getAttribute('aria-invalid')).toBe('false');
       expect(screen.getByLabelText(/^New password/).hasAttribute('aria-describedby')).toBe(false);
     });

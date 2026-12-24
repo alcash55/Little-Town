@@ -1,15 +1,20 @@
 import { Typography } from '@mui/material';
 import { RecoveryPasswordField } from './RecoveryPasswordField';
+import { RECOVERY_FIELD_IDS, type InvalidField } from './recoveryTypes';
 import type { RecoveryForm } from './useRecoveryForm';
 
 interface RecoveryResetFieldsProps {
   form: RecoveryForm;
   disabled: boolean;
+  errorId: string | null;
+  invalidField: InvalidField | null;
 }
 
 export function RecoveryResetFields({
   form,
   disabled,
+  errorId,
+  invalidField,
 }: RecoveryResetFieldsProps): React.JSX.Element {
   return (
     <>
@@ -17,6 +22,8 @@ export function RecoveryResetFields({
         Use at least 12 characters. Resetting your password will sign you out on your other devices.
       </Typography>
       <RecoveryPasswordField
+        id={RECOVERY_FIELD_IDS.password}
+        errorId={invalidField === 'password' ? errorId : null}
         label="New password"
         value={form.password}
         visible={form.showPassword}
@@ -27,6 +34,8 @@ export function RecoveryResetFields({
         onToggle={form.toggleShowPassword}
       />
       <RecoveryPasswordField
+        id={RECOVERY_FIELD_IDS.confirmation}
+        errorId={invalidField === 'confirmation' ? errorId : null}
         label="Confirm new password"
         value={form.confirmation}
         visible={form.showConfirmation}
