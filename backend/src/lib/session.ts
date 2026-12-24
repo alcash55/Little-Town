@@ -18,6 +18,7 @@ import { parseCookie, stringifySetCookie } from "cookie";
 import jwt, { SignOptions } from "jsonwebtoken";
 import { Request, Response } from "express";
 import { getJwtSecret } from "./jwt.js";
+import { isVerifiedProxyRequest } from "../middleware/trustedProxyClientIp.js";
 import { User } from "../types/index.js";
 
 export const AUTH_COOKIE_NAME = "authToken";
@@ -39,7 +40,7 @@ export function getSameSiteAuthHost(): string | undefined {
       origin.hash
     ) {
       throw new Error(
-        "Bundled frontend requires one HTTPS FRONTEND_URL origin"
+        "Bundled frontend requires one HTTPS FRONTEND_URL origin",
       );
     }
     return origin.host.toLowerCase();
@@ -58,7 +59,11 @@ function cookieOptions(req: Request) {
   const isSameSiteHost =
     sameSiteHost !== undefined &&
     req.get("host")?.toLowerCase() === sameSiteHost;
-  const sameSite: "none" | "lax" = isProd && !isSameSiteHost ? "none" : "lax";
+  // A request the edge proxy forwarded (shared secret verified) comes from a
+  // page on the proxy's own origin, so the cookie is first-party there.
+  const behindSameOriginProxy = isVerifiedProxyRequest(req);
+  const sameSite: "none" | "lax" =
+    isProd && !isSameSiteHost && !behindSameOriginProxy ? "none" : "lax";
   return {
     httpOnly: true,
     secure: isProd,
@@ -69,7 +74,7 @@ function cookieOptions(req: Request) {
 }
 
 export function signSession(
-  user: Pick<User, "id" | "username" | "role" | "sessionVersion">
+  user: Pick<User, "id" | "username" | "role" | "sessionVersion">,
 ): {
   token: string;
   expiresAt: string;
@@ -84,7 +89,7 @@ export function signSession(
       sessionVersion: user.sessionVersion ?? 0,
     },
     getJwtSecret(),
-    { expiresIn }
+    { expiresIn },
   );
 
   // Read the actual `exp` claim back off the token so expiresAt always
@@ -104,7 +109,7 @@ export function setAuthCookie(res: Response, token: string): void {
       name: AUTH_COOKIE_NAME,
       value: token,
       ...cookieOptions(res.req),
-    })
+    }),
   );
 }
 
@@ -116,7 +121,7 @@ export function clearAuthCookie(res: Response): void {
       value: "",
       ...cookieOptions(res.req),
       maxAge: 0,
-    })
+    }),
   );
 }
 
