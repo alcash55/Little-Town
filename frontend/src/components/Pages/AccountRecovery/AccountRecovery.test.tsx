@@ -95,9 +95,11 @@ describe('account recovery states', () => {
     fireEvent.click(show);
     expect(password.getAttribute('type')).toBe('text');
     expect(confirmation.getAttribute('type')).toBe('password');
+    // The name already flips between Show and Hide, so a pressed state on top of it
+    // would read as a contradiction ("Hide password, pressed").
     expect(
-      screen.getByRole('button', { name: 'Hide new password' }).getAttribute('aria-pressed'),
-    ).toBe('true');
+      screen.getByRole('button', { name: 'Hide new password' }).hasAttribute('aria-pressed'),
+    ).toBe(false);
     expect(password.getAttribute('autoComplete')).toBe('new-password');
     expect(screen.getByDisplayValue('visibility test value')).toBe(password);
 
@@ -248,6 +250,69 @@ describe('account recovery states', () => {
       await screen.findByLabelText(/^New password/);
       expect(screen.queryByText(/Too many recovery attempts/)).toBeNull();
       expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ token: 'fixture' });
+    });
+  });
+  describe('errors tied to their fields', () => {
+    const openReset = async () => {
+      window.history.replaceState(null, '', '/recover#token=fixture');
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply('ready')));
+      renderPage();
+      await screen.findByLabelText(/^New password/);
+    };
+    const type = (label: RegExp, value: string) =>
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    const submitReset = () =>
+      fireEvent.submit(formOf(screen.getByRole('button', { name: 'Set new password' })));
+
+    it('marks the confirmation invalid and described by the mismatch message', async () => {
+      await openReset();
+      type(/^New password/, 'new secure password');
+      type(/^Confirm new password/, 'does not match');
+      submitReset();
+      const message = await screen.findByText(/Passwords must match/);
+      const confirmation = screen.getByLabelText(/^Confirm new password/);
+      expect(confirmation.getAttribute('aria-invalid')).toBe('true');
+      const describedBy = confirmation.getAttribute('aria-describedby');
+      expect(describedBy).toBeTruthy();
+      expect(document.getElementById(describedBy ?? '')?.contains(message)).toBe(true);
+      expect(screen.getByLabelText(/^New password/).getAttribute('aria-invalid')).toBe('false');
+    });
+    it('marks the new password invalid when it is too short, and moves focus there', async () => {
+      await openReset();
+      type(/^New password/, 'short');
+      type(/^Confirm new password/, 'short');
+      submitReset();
+      await screen.findByText(/Use at least 12 characters/);
+      const password = screen.getByLabelText(/^New password/);
+      expect(password.getAttribute('aria-invalid')).toBe('true');
+      expect(password.getAttribute('aria-describedby')).toBeTruthy();
+      expect(document.activeElement).toBe(password);
+    });
+    it('clears the invalid state on the next submit', async () => {
+      await openReset();
+      type(/^New password/, 'short');
+      type(/^Confirm new password/, 'short');
+      submitReset();
+      await screen.findByText(/Use at least 12 characters/);
+      type(/^New password/, 'new secure password');
+      type(/^Confirm new password/, 'new secure password');
+      submitReset();
+      await waitFor(() => expect(screen.queryByText(/Use at least 12 characters/)).toBeNull());
+      expect(screen.getByLabelText(/^New password/).getAttribute('aria-invalid')).toBe('false');
+      expect(screen.getByLabelText(/^New password/).hasAttribute('aria-describedby')).toBe(false);
+    });
+    it('describes the email field by a request failure without calling the email invalid', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 429 })));
+      renderPage();
+      fireEvent.change(screen.getByLabelText(/^Email/), {
+        target: { value: 'member@example.test' },
+      });
+      fireEvent.submit(formOf(screen.getByRole('button', { name: 'Send recovery link' })));
+      const message = await screen.findByText(/Too many recovery attempts/);
+      const email = screen.getByLabelText(/^Email/);
+      expect(email.getAttribute('aria-invalid')).toBe('false');
+      const describedBy = email.getAttribute('aria-describedby') ?? '';
+      expect(document.getElementById(describedBy)?.contains(message)).toBe(true);
     });
   });
   it('requires explicit admin confirmation and dismisses private links', async () => {

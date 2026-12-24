@@ -1,4 +1,5 @@
 import { Button, CircularProgress } from '@mui/material';
+import { busyButtonProps } from '../../../utils/formA11y';
 
 interface InviteSubmitButtonProps {
   submitting: boolean;
@@ -14,7 +15,8 @@ export function InviteSubmitButton({
       type="submit"
       variant="contained"
       color="success"
-      disabled={submitting || disabled}
+      disabled={disabled}
+      {...busyButtonProps(submitting)}
       startIcon={
         submitting ? <CircularProgress size={16} sx={{ color: 'rgba(255,255,255,0.7)' }} /> : null
       }

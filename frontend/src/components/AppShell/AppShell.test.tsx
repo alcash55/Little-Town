@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useEffect, useState } from 'react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ThemeProvider } from '../../layout/Theme';
 import { AppShell } from './AppShell';
 import { AccountRecovery } from '../Pages/AccountRecovery/AccountRecovery';
@@ -139,4 +139,35 @@ it('keeps the reset confirmation when the reset signs the member out', async () 
   view.rerender(page());
   expect(screen.getByText(/Your password has changed/)).toBeTruthy();
   expect(screen.queryByLabelText(/^Email/)).toBeNull();
+});
+
+describe('focus after a route change', () => {
+  const routed = () => (
+    <ThemeProvider>
+      <MemoryRouter initialEntries={['/']}>
+        <Routes>
+          <Route element={<AppShell />}>
+            <Route index element={<Link to="/next">Go next</Link>} />
+            <Route path="next" element={<p>Next page</p>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </ThemeProvider>
+  );
+
+  it('does not steal focus on first load', () => {
+    render(routed());
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('moves focus to the main region when navigation changes the page', async () => {
+    render(routed());
+    const link = screen.getByRole('link', { name: 'Go next' });
+    link.focus();
+    fireEvent.click(link);
+    await screen.findByText('Next page');
+    // The link that held focus is gone, so keyboard and screen reader users
+    // would otherwise restart from the top of the document.
+    await waitFor(() => expect(document.activeElement?.id).toBe('main-content'));
+  });
 });
