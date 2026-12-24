@@ -22,18 +22,18 @@ function fakeRequest(ip: string): Request {
 }
 
 describe("rateLimitKey — IPv6 fallback (#45)", () => {
-  test("two different IPv6 addresses in the same /64 share a bucket key", () => {
+  test("two different IPv6 addresses in the same /56 share a bucket key", () => {
     const a = rateLimitKey(
       fakeRequest("2001:db8:1234:5678:aaaa:bbbb:cccc:0001")
     );
     const b = rateLimitKey(
-      fakeRequest("2001:db8:1234:5678:1111:2222:3333:4444")
+      fakeRequest("2001:db8:1234:56ff:1111:2222:3333:4444")
     );
 
     expect(a).toBe(b);
   });
 
-  test("two IPv6 addresses in different /64s get different bucket keys", () => {
+  test("two IPv6 addresses in different /56s get different bucket keys", () => {
     const a = rateLimitKey(fakeRequest("2001:db8:1234:5678::1"));
     const b = rateLimitKey(fakeRequest("2001:db8:1234:9999::1"));
 

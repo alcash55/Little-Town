@@ -50,6 +50,13 @@ export function trustedProxyClientIp(
       `PROXY_SHARED_SECRET must be at least ${MIN_SECRET_LENGTH} characters`,
     );
   }
+  // HTTP strips whitespace around header values, so a secret pasted with a
+  // trailing newline could never match and every request would go unverified.
+  if (secret !== undefined && secret !== secret.trim()) {
+    throw new Error(
+      "PROXY_SHARED_SECRET must not start or end with whitespace",
+    );
+  }
 
   return (req, _res, next) => {
     const suppliedSecret = req.headers[PROXY_SECRET_HEADER];

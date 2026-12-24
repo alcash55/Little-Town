@@ -124,6 +124,11 @@ describe("trustedProxyClientIp", () => {
     expect(seen.ip).toBe(PROXY_EGRESS);
   });
 
+  test("a secret with surrounding whitespace fails at startup", () => {
+    const padded = `${"s".repeat(32)}\n`;
+    expect(() => trustedProxyClientIp(padded)).toThrow("whitespace");
+  });
+
   test("a secret shorter than 32 characters fails at startup", () => {
     expect(() => trustedProxyClientIp("too-short")).toThrow(/at least 32/);
   });
