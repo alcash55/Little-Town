@@ -1,7 +1,7 @@
 /**
  * Direct unit coverage for rateLimitKey's IPv6 fallback (#45). The bump to
  * express-rate-limit 8.x replaced the raw `req.ip` fallback with
- * `ipKeyGenerator`, which collapses an IPv6 address down to its /64 prefix
+ * `ipKeyGenerator`, which collapses an IPv6 address down to its /56 prefix
  * instead of keying on the full 128-bit address — see rateLimitKey.ts's doc
  * comment for why a per-request address otherwise escapes the limit
  * entirely. tests/unit/rateLimitIdentity.test.ts already covers the

@@ -27,7 +27,7 @@ import { getRequestToken } from "../lib/session.js";
  *
  * IP fallback note (#45): express-rate-limit is now on 8.x, so the IP
  * fallback goes through `ipKeyGenerator`, which normalizes an IPv6 address
- * to its /64 prefix instead of keying on the full 128-bit address. A raw
+ * to its /56 (the library default) prefix instead of keying on the full 128-bit address. A raw
  * IPv6 address is unstable per-request for a lot of real clients (privacy
  * extensions, per-request assignment from some ISPs/VPNs), and a caller who
  * gets a new address on every single request was landing in a fresh,
