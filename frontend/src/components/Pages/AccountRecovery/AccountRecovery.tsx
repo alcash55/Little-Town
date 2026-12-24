@@ -4,18 +4,35 @@ import PageLayout from '../../../layout/PageLayout/PageLayout';
 import { RecoveryForm } from './RecoveryForm';
 import { RecoveryNotice } from './RecoveryNotice';
 import { useAccountRecovery } from './useAccountRecovery';
+import { useRecoveryFocus } from './useRecoveryFocus';
 
 export function AccountRecovery(): React.JSX.Element {
-  const { state, error, busy, form, submit, requestNewLink } = useAccountRecovery();
+  const { state, error, busy, form, submit, requestNewLink, recheckLink } = useAccountRecovery();
   const showForm = state === 'request' || state === 'ready';
+  const { outcomeRef, formRef, focusFormNext } = useRecoveryFocus(state, showForm);
+  const showOutcome = !showForm && state !== 'checking';
+  const checkFailed = state === 'checking' && Boolean(error);
   return (
     <PageLayout title="Recover your account" maxWidth={480} contentSx={{ alignItems: 'stretch' }}>
       <Stack spacing={3}>
         {error && <Alert severity="error">{error}</Alert>}
         {state === 'checking' && !error && <CircularProgress aria-label="Checking recovery link" />}
-        <RecoveryNotice state={state} onRequestNewLink={requestNewLink} />
+        {checkFailed && <Button onClick={recheckLink}>Check link again</Button>}
+        {showOutcome && (
+          <Stack spacing={3} ref={outcomeRef} tabIndex={-1}>
+            <RecoveryNotice
+              state={state}
+              onRequestNewLink={() => {
+                focusFormNext();
+                requestNewLink();
+              }}
+            />
+          </Stack>
+        )}
         {showForm && (
-          <RecoveryForm isReset={state === 'ready'} busy={busy} form={form} onSubmit={submit} />
+          <div ref={formRef}>
+            <RecoveryForm isReset={state === 'ready'} busy={busy} form={form} onSubmit={submit} />
+          </div>
         )}
         <Button component={Link} to="/">
           Back to home

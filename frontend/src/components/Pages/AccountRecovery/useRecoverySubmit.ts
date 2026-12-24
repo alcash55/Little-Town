@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { clearSessionMarker } from '../../../utils/authSession';
 import type { JsonValue } from '../../../utils/JsonValue';
 import { callRecovery } from './callRecovery';
@@ -22,6 +22,18 @@ interface RecoverySubmit {
 export function useRecoverySubmit(options: SubmitOptions): RecoverySubmit {
   const { state, token, form, setState, setError } = options;
   const [busy, setBusy] = useState(false);
+  const focusedBeforeSubmit = useRef<HTMLElement | null>(null);
+
+  // The form disables its controls while a request is in flight, and browsers
+  // drop focus to the page when the focused control is disabled. Hand focus back
+  // once the controls are enabled again so a retry by keyboard keeps its place.
+  // A control that left the page (the form was replaced by a result) is skipped.
+  useEffect(() => {
+    if (busy) return;
+    const target = focusedBeforeSubmit.current;
+    focusedBeforeSubmit.current = null;
+    if (target?.isConnected && document.activeElement === document.body) target.focus();
+  }, [busy]);
 
   async function submit(event: FormEvent): Promise<void> {
     event.preventDefault();
@@ -32,6 +44,8 @@ export function useRecoverySubmit(options: SubmitOptions): RecoverySubmit {
       setError(problem);
       return;
     }
+    focusedBeforeSubmit.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setBusy(true);
     try {
       const body: JsonValue = isReset ? { token, password: form.password } : { email: form.email };

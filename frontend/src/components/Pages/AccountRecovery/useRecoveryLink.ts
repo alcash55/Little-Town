@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { callRecovery } from './callRecovery';
+import { callRecovery, RecoveryRateLimitError } from './callRecovery';
 import type { RecoveryState } from './recoveryTypes';
 
 function readHashToken(): string | null {
@@ -32,15 +32,20 @@ export function useRecoveryLink(onNewLink: () => void): RecoveryLink {
   return link;
 }
 
-interface StatusHandlers {
+interface StatusOptions {
+  /** Raise to ask again about the same link. */
+  attempt: number;
   onState: (state: RecoveryState) => void;
   onError: (message: string) => void;
 }
 
-/** Scrubs the token from the URL, then asks the server what state the link is in. */
-export function useRecoveryStatus(link: RecoveryLink, handlers: StatusHandlers): void {
+/**
+ * Scrubs the token from the URL, then asks the server what state the link is in.
+ * Raising `attempt` asks again with the token still held in memory.
+ */
+export function useRecoveryStatus(link: RecoveryLink, options: StatusOptions): void {
   const { token } = link;
-  const { onState, onError } = handlers;
+  const { attempt, onState, onError } = options;
   useEffect(() => {
     window.history.replaceState(window.history.state, '', window.location.pathname);
     if (!token) return;
@@ -49,11 +54,16 @@ export function useRecoveryStatus(link: RecoveryLink, handlers: StatusHandlers):
       .then((value) => {
         if (active) onState(value);
       })
-      .catch(() => {
-        if (active) onError('Could not check this link. Reload the original link to try again.');
+      .catch((cause: unknown) => {
+        if (!active) return;
+        onError(
+          cause instanceof RecoveryRateLimitError
+            ? cause.message
+            : 'Could not check this link. Try again, or open the original link from your email.',
+        );
       });
     return () => {
       active = false;
     };
-  }, [link, token, onState, onError]);
+  }, [link, token, attempt, onState, onError]);
 }

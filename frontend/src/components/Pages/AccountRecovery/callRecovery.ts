@@ -25,20 +25,43 @@ function readServerState(result: JsonValue): ServerState | null {
   return null;
 }
 
-/** Posts one recovery step and resolves to the state the server reports. */
+const RATE_LIMIT_MESSAGE = 'Too many recovery attempts. Try again in 15 minutes.';
+
+/** The limiter answered 429. Callers show this message as written. */
+export class RecoveryRateLimitError extends Error {
+  constructor() {
+    super(RATE_LIMIT_MESSAGE);
+    this.name = 'RecoveryRateLimitError';
+  }
+}
+
+/**
+ * Posts one recovery step and resolves to the state the server reports.
+ * Every failure carries a message written for members: browsers word network
+ * and JSON parse failures differently ("Failed to fetch", "Load failed"), and
+ * a proxy can answer with HTML, so those raw messages never reach the page.
+ */
 export async function callRecovery(
   action: RecoveryAction,
   body: JsonValue,
 ): Promise<RecoveryState> {
-  const response = await fetch(`${endpoint}/${action}`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  const result: JsonValue = await response.json();
-  if (response.status === 429) {
-    throw new Error('Too many recovery attempts. Try again in 15 minutes.');
+  let response: Response;
+  try {
+    response = await fetch(`${endpoint}/${action}`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Error('Could not reach the server. Check your connection and try again.');
+  }
+  if (response.status === 429) throw new RecoveryRateLimitError();
+  let result: JsonValue;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error('Recovery is unavailable. Try again.');
   }
   const state = readServerState(result);
   if (state) return state;

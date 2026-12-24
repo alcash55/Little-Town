@@ -149,6 +149,107 @@ describe('account recovery states', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Request a new link' }));
     }
   });
+  describe('focus after the form changes', () => {
+    it('moves focus to the confirmation instead of dropping it on the page', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 202 })));
+      renderPage();
+      fireEvent.change(screen.getByLabelText(/^Email/), {
+        target: { value: 'member@example.test' },
+      });
+      screen.getByLabelText(/^Email/).focus();
+      fireEvent.submit(formOf(screen.getByRole('button', { name: 'Send recovery link' })));
+      const confirmation = await screen.findByText(/If an account matches that email/);
+      await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+      expect(document.activeElement?.contains(confirmation)).toBe(true);
+    });
+    it('moves focus to the success message after a reset', async () => {
+      window.history.replaceState(null, '', '/recover#token=fixture');
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValueOnce(reply('ready')).mockResolvedValueOnce(reply('complete')),
+      );
+      renderPage();
+      await screen.findByLabelText(/^New password/);
+      for (const label of ['New password', 'Confirm new password'])
+        fireEvent.change(screen.getByLabelText(new RegExp(`^${label}`)), {
+          target: { value: 'new secure password' },
+        });
+      screen.getByLabelText(/^Confirm new password/).focus();
+      fireEvent.submit(formOf(screen.getByRole('button', { name: 'Set new password' })));
+      const success = await screen.findByText(/Your password has changed/);
+      await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+      expect(document.activeElement?.contains(success)).toBe(true);
+    });
+    it('focuses the email field after Request a new link', async () => {
+      window.history.replaceState(null, '', '/recover#token=fixture');
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply('expired')));
+      renderPage();
+      fireEvent.click(await screen.findByRole('button', { name: 'Request a new link' }));
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(/^Email/)));
+    });
+    it('puts focus back on the field after a failed request re-enables the form', async () => {
+      // Browsers drop focus when the focused field is disabled mid-request; happy-dom does not.
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockImplementation(() => {
+          if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+          return Promise.resolve(new Response('{}', { status: 429 }));
+        }),
+      );
+      renderPage();
+      const email = screen.getByLabelText(/^Email/);
+      fireEvent.change(email, { target: { value: 'member@example.test' } });
+      email.focus();
+      fireEvent.submit(formOf(screen.getByRole('button', { name: 'Send recovery link' })));
+      await screen.findByText(/Too many recovery attempts/);
+      await waitFor(() => expect(document.activeElement).toBe(email));
+    });
+  });
+  describe('failures the server did not format', () => {
+    const typed = () => {
+      fireEvent.change(screen.getByLabelText(/^Email/), {
+        target: { value: 'member@example.test' },
+      });
+      fireEvent.submit(formOf(screen.getByRole('button', { name: 'Send recovery link' })));
+    };
+    it('explains a network failure in plain words', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+      renderPage();
+      typed();
+      await screen.findByText(/Could not reach the server/);
+      expect(screen.queryByText(/Failed to fetch/)).toBeNull();
+    });
+    it('explains a gateway page that is not JSON without leaking the parser error', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(new Response('<html>Bad gateway</html>', { status: 502 })),
+      );
+      renderPage();
+      typed();
+      await screen.findByText(/Recovery is unavailable/);
+      expect(screen.queryByText(/JSON|Unexpected token|expected pattern/)).toBeNull();
+    });
+    it('keeps the rate-limit message when the limiter answers without JSON', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('slow down', { status: 429 })));
+      renderPage();
+      typed();
+      await screen.findByText(/Too many recovery attempts/);
+    });
+    it('names the rate limit when the link check is throttled and lets the member retry', async () => {
+      window.history.replaceState(null, '', '/recover#token=fixture');
+      const fetch = vi
+        .fn()
+        .mockResolvedValueOnce(new Response('{}', { status: 429 }))
+        .mockResolvedValueOnce(reply('ready'));
+      vi.stubGlobal('fetch', fetch);
+      renderPage();
+      await screen.findByText(/Too many recovery attempts/);
+      fireEvent.click(screen.getByRole('button', { name: 'Check link again' }));
+      await screen.findByLabelText(/^New password/);
+      expect(screen.queryByText(/Too many recovery attempts/)).toBeNull();
+      expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ token: 'fixture' });
+    });
+  });
   it('requires explicit admin confirmation and dismisses private links', async () => {
     vi.stubGlobal(
       'fetch',
