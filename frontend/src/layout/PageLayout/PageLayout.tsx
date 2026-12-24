@@ -2,6 +2,7 @@ import { Stack, SxProps, Theme } from '@mui/material';
 import { ReactNode } from 'react';
 import { PageAlerts } from './PageAlerts';
 import { PageNoPermission } from './PageNoPermission';
+import { useDocumentTitle } from '../../utils/useDocumentTitle';
 import { PageTitle } from './PageTitle';
 
 interface PageLayoutProps {
@@ -64,6 +65,7 @@ function PageLayout(props: PageLayoutProps): React.JSX.Element {
     align = 'top',
     contentSx,
   } = props;
+  useDocumentTitle(title);
   const contentMaxWidth = maxWidth === 'full' ? '100%' : maxWidth;
 
   return (
