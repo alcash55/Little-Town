@@ -2,6 +2,7 @@ import { useState, FormEvent } from 'react';
 import { Box, Button, Typography } from '@mui/material';
 import type { LoginCredentials } from './loginModalTypes';
 import { LoginActions } from './LoginActions';
+import { LOGIN_ERROR_ID, LoginError } from './LoginError';
 import { PasswordField } from './PasswordField';
 import { RememberMeCheckbox } from './RememberMeCheckbox';
 import { SessionExpiredAlert } from './SessionExpiredAlert';
@@ -16,8 +17,6 @@ interface LoginFormProps {
   rememberMe: boolean;
   onSubmit?: (credentials: LoginCredentials) => void | Promise<void>;
 }
-
-const ERROR_ID = 'login-error';
 
 const forgotPasswordSx = {
   alignSelf: 'flex-start',
@@ -40,7 +39,7 @@ export function LoginForm({
   const [username, setUsername] = useState(savedUsername);
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(initialRememberMe);
-  const errorId = errorMessage ? ERROR_ID : null;
+  const errorId = errorMessage ? LOGIN_ERROR_ID : null;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -72,12 +71,7 @@ export function LoginForm({
         Forgot your password?
       </Button>
       <RememberMeCheckbox checked={rememberMe} onChange={setRememberMe} />
-      {errorMessage ? (
-        // error.light: the default red is 4.2:1 on the dialog surface, under the 4.5:1 text needs.
-        <Typography id={ERROR_ID} role="alert" variant="caption" sx={{ color: 'error.light' }}>
-          {errorMessage}
-        </Typography>
-      ) : null}
+      {errorMessage ? <LoginError message={errorMessage} /> : null}
       <LoginActions isSubmitting={isSubmitting} onCancel={onClose} />
     </Box>
   );

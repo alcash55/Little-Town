@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import type { JsonValue } from '../../../utils/JsonValue';
 import InviteAccept from './InviteAccept';
 
 vi.mock('../../LoginModal/useLoginModal', () => ({
@@ -13,7 +14,7 @@ afterEach(() => {
   document.title = 'Little Town';
 });
 
-const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+const json = (status: number, body: JsonValue) => new Response(JSON.stringify(body), { status });
 const page = () =>
   render(
     <MemoryRouter initialEntries={['/invite/fixture']}>

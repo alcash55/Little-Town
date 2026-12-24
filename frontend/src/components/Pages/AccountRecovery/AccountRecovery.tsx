@@ -1,6 +1,7 @@
-import { Alert, Button, CircularProgress, Stack } from '@mui/material';
+import { Button, CircularProgress, Stack } from '@mui/material';
 import { Link } from 'react-router-dom';
 import PageLayout from '../../../layout/PageLayout/PageLayout';
+import { RecoveryErrorAlert } from './RecoveryErrorAlert';
 import { RecoveryForm } from './RecoveryForm';
 import { RecoveryNotice } from './RecoveryNotice';
 import { useAccountRecovery } from './useAccountRecovery';
@@ -17,11 +18,7 @@ export function AccountRecovery(): React.JSX.Element {
   return (
     <PageLayout title="Recover your account" maxWidth={480} contentSx={{ alignItems: 'stretch' }}>
       <Stack spacing={3}>
-        {error && (
-          <Alert id={RECOVERY_ERROR_ID} severity="error">
-            {error}
-          </Alert>
-        )}
+        <RecoveryErrorAlert error={error} />
         {state === 'checking' && !error && <CircularProgress aria-label="Checking recovery link" />}
         {checkFailed && <Button onClick={recheckLink}>Check link again</Button>}
         {showOutcome && (

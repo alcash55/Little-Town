@@ -24,22 +24,17 @@ describe('theme accessibility tokens', () => {
   });
 
   it('uses the input border token for every outlined field', () => {
-    const outline = darkTheme.components?.MuiOutlinedInput?.styleOverrides?.root as Record<
-      string,
-      Record<string, string>
-    >;
-    expect(outline['& .MuiOutlinedInput-notchedOutline'].borderColor).toBe(appColors.inputBorder);
+    expect(darkTheme.components?.MuiOutlinedInput?.styleOverrides?.root).toMatchObject({
+      '& .MuiOutlinedInput-notchedOutline': { borderColor: appColors.inputBorder },
+    });
   });
 
   // MUI's ButtonBase resets outline to 0, so without this rule keyboard focus on
   // buttons and button-styled links shows only a faint ripple (WCAG 2.4.7, 1.4.11).
   it('outlines keyboard focus on every button-based control', () => {
-    const base = darkTheme.components?.MuiButtonBase?.styleOverrides?.root as Record<
-      string,
-      Record<string, string | number>
-    >;
-    const focus = base['&.Mui-focusVisible'];
-    expect(focus.outline).toBe(`2px solid ${appColors.accent}`);
+    expect(darkTheme.components?.MuiButtonBase?.styleOverrides?.root).toMatchObject({
+      '&.Mui-focusVisible': { outline: `2px solid ${appColors.accent}` },
+    });
     expect(contrast(appColors.accent, appColors.background)).toBeGreaterThanOrEqual(3);
     expect(contrast(appColors.accent, appColors.surface)).toBeGreaterThanOrEqual(3);
   });
