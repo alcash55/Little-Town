@@ -52,12 +52,16 @@ through CORS and skips the frontend build. Leave it unset and Render keeps
 serving the SPA as before, so merging this change alters nothing until you set
 it. In API-only mode the `onrender.com` address stops serving the page.
 
-API-only mode issues the session cookie as `SameSite=None`, not `Lax`. The
-cookie is still first-party to the Pages site, and the API's origin allowlist
-rejects writes from other sites.
+Requests the Function forwards carry `PROXY_SHARED_SECRET`, and the API
+issues and clears the session cookie as `SameSite=Lax; Secure; HttpOnly` for
+them. The secret is the only signal. The API never reads Host, Origin or
+`X-Forwarded-*` for this, since a client controls all three. A request that
+reaches Render directly, or without a valid secret, keeps `SameSite=None`. The
+API's origin allowlist also still rejects writes from other sites.
 
 `PROXY_SHARED_SECRET` lets the API rate-limit by the visitor's address. Without
-it the whole clan shares the proxy's address and its 10 logins per 15 minutes.
+it the whole clan shares the proxy's address and its 10 logins per 15 minutes,
+and the cookie stays `SameSite=None`.
 The Function sends the visitor address from `CF-Connecting-IP` and the secret;
 the API ignores that address unless the secret matches.
 

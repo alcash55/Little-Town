@@ -7,9 +7,22 @@ export const PROXY_CLIENT_IP_HEADER = "x-proxy-client-ip";
 
 const MIN_SECRET_LENGTH = 32;
 
+// Requests whose proxy secret matched. A WeakSet keeps the verdict off the
+// request object, where a later middleware could copy or spoof it.
+const verifiedProxyRequests = new WeakSet<object>();
+
+/**
+ * True when this request came through the trusted edge proxy, which forwards
+ * from a first-party page origin. Only the secret proves it; Host, Origin and
+ * X-Forwarded-* are client-controlled.
+ */
+export function isVerifiedProxyRequest(req: object): boolean {
+  return verifiedProxyRequests.has(req);
+}
+
 function secretMatches(
   expected: string,
-  supplied: string | undefined
+  supplied: string | undefined,
 ): boolean {
   if (supplied === undefined) return false;
   const a = Buffer.from(expected);
@@ -30,11 +43,11 @@ function secretMatches(
  * header must never let a direct caller pick its own rate-limit bucket.
  */
 export function trustedProxyClientIp(
-  secret: string | undefined
+  secret: string | undefined,
 ): RequestHandler {
   if (secret !== undefined && secret.length < MIN_SECRET_LENGTH) {
     throw new Error(
-      `PROXY_SHARED_SECRET must be at least ${MIN_SECRET_LENGTH} characters`
+      `PROXY_SHARED_SECRET must be at least ${MIN_SECRET_LENGTH} characters`,
     );
   }
 
@@ -53,6 +66,7 @@ export function trustedProxyClientIp(
       isIP(claimedIp) !== 0
     ) {
       req.headers["x-forwarded-for"] = claimedIp;
+      verifiedProxyRequests.add(req);
     }
     next();
   };
