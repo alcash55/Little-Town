@@ -56,11 +56,18 @@ export const darkTheme = createTheme({
         },
       },
     },
+    // ButtonBase sets outline: 0, which beats the global :focus-visible rule for
+    // buttons, icon buttons and button-styled links.
+    MuiButtonBase: {
+      styleOverrides: {
+        root: { '&.Mui-focusVisible': { outline: `2px solid ${c.accent}`, outlineOffset: 2 } },
+      },
+    },
     MuiOutlinedInput: {
       styleOverrides: {
         root: {
           backgroundColor: c.background,
-          '& .MuiOutlinedInput-notchedOutline': { borderColor: c.cardBorder },
+          '& .MuiOutlinedInput-notchedOutline': { borderColor: c.inputBorder },
           '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: c.accent },
           '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: c.accent },
           '& input:-webkit-autofill': {
