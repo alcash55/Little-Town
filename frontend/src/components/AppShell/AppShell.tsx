@@ -39,6 +39,8 @@ export function AppShell(): React.JSX.Element {
             overflowY: 'auto',
             overflowX: 'hidden',
             bgcolor: 'background.default',
+            // Focus lands here after navigation but the region is not a control.
+            '&:focus-visible': { outline: 'none' },
           }}
         >
           {/* Recovery removes the link token from the URL and keeps it in memory.
