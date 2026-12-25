@@ -87,3 +87,14 @@ describe('result of a submit', () => {
     expect(result.contains(document.activeElement)).toBe(false);
   });
 });
+
+describe('captains on the board', () => {
+  it('cannot be dragged, and the page says why', async () => {
+    await open();
+    expect(screen.getByRole('button', { name: 'Cap, captain' }).getAttribute('aria-disabled')).toBe(
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Bob' }).getAttribute('aria-disabled')).toBe('false');
+    expect(screen.getByText(/Captains stay on their team/)).toBeTruthy();
+  });
+});

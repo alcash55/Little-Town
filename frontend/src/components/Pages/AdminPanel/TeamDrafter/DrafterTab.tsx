@@ -73,7 +73,7 @@ function NoTeams(props: DrafterTabProps): ReactElement {
 }
 
 export function DrafterTab(props: DrafterTabProps): ReactElement {
-  const { loadingBingo, teams } = props;
+  const { loadingBingo, teams, captainRsns } = props;
 
   if (loadingBingo) {
     return (
@@ -90,6 +90,8 @@ export function DrafterTab(props: DrafterTabProps): ReactElement {
       <Alert severity="info">
         Drag players from the pool into a team. Move players between teams or reorder them.
         Keyboard: Space to pick up, arrow keys to move, Space to drop.
+        {captainRsns.size > 0 &&
+          ' Captains stay on their team. To move one, change their captain setting in Player Management.'}
       </Alert>
       <DrafterResult {...props} />
       <DrafterBoard
@@ -97,6 +99,7 @@ export function DrafterTab(props: DrafterTabProps): ReactElement {
         draftItems={props.draftItems}
         setDraftItems={props.setDraftItems}
         savedDraftItems={props.savedDraftItems}
+        captainRsns={captainRsns}
         unclaimedRsnSet={props.unclaimedRsnSet}
       />
       <DrafterActions

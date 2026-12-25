@@ -16,6 +16,7 @@ export function DrafterSection({ hook }: { hook: TeamDrafterState }): ReactEleme
         draftItems={hook.draftItems}
         setDraftItems={hook.setDraftItems}
         savedDraftItems={hook.savedDraftItems}
+        captainRsns={hook.captainRsns}
         anyTeamHasPlayers={hook.anyTeamHasPlayers}
         poolIsEmpty={hook.poolIsEmpty}
         showSubmitButton={hook.poolIsEmpty || hook.teamsEverSubmitted}

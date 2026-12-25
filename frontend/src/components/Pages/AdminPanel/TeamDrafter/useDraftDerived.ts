@@ -21,6 +21,8 @@ interface DraftDerivedInput {
 
 export interface DraftDerivedState {
   teamNameById: Record<string, string>;
+  /** Players the server keeps on the team they captain. */
+  captainRsns: Set<string>;
   /** True when at least one team container has a player in it. */
   anyTeamHasPlayers: boolean;
   /** True when the pool is empty (all players have been drafted). */
@@ -34,11 +36,16 @@ export function useDraftDerived(input: DraftDerivedInput): DraftDerivedState {
   const { teams, players, draftItems, savedDraftItems, teamsEverSubmitted } = input;
   const submitBlocked = input.submitting || input.rosterIsStale;
   const teamNameById = useMemo(() => Object.fromEntries(teams.map((t) => [t.id, t.name])), [teams]);
+  const captainRsns = useMemo(
+    () => new Set(players.filter((p) => p.captain_team_id).map((p) => p.rsn)),
+    [players],
+  );
   const anyTeamHasPlayers = teams.some((t) => (draftItems[t.id]?.length ?? 0) > 0);
   const poolIsEmpty = (draftItems['pool']?.length ?? 0) === 0 && players.length > 0;
   const draftIsDirty = !draftsEqual(draftItems, savedDraftItems);
   return {
     teamNameById,
+    captainRsns,
     anyTeamHasPlayers,
     poolIsEmpty,
     draftIsDirty,
