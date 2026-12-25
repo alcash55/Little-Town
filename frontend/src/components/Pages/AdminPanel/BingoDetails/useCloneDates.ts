@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 
-const toIso = (date: Date | null): string => (date ? date.toISOString() : '');
+import { toIso } from './bingoForm';
 
 export function useCloneDates(): {
   startDate: string;

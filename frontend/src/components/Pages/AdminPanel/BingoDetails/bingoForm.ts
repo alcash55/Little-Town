@@ -80,8 +80,10 @@ export function updatePayload(form: FormValues): Partial<BingoConfig> {
   };
 }
 
-const toIso = (date: Date | null): string =>
-  date && Number.isFinite(date.getTime()) ? date.toISOString() : '';
+/** Empty string for null and for the Invalid Date a picker reports mid-typing, which toISOString would throw on. */
+export function toIso(date: Date | null): string {
+  return date && Number.isFinite(date.getTime()) ? date.toISOString() : '';
+}
 
 export interface FormFields {
   form: FormValues;
