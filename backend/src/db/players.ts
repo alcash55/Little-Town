@@ -476,13 +476,20 @@ export async function getSideAccounts(
 }
 
 /**
+ * Wise Old Man treats spaces, underscores and hyphens in a name as the same
+ * character. Hyphens are folded here and not in normalizeRsn, because that
+ * function builds the keys already stored in rsn_claims.
+ */
+function sideAccountKey(rsn: string): string {
+  return normalizeRsn(canonicalizeRsn(rsn.replace(/-/g, " ")));
+}
+
+/**
  * Why a new side account would double count, or null when it is fine.
  * Deltas from a player's main and side accounts are summed, so a side
  * account that is the main under another spelling, or a respelling of an
- * existing side account, counts the same gains twice. Spellings are compared
- * the way rsn_claims does (underscores as spaces, case-insensitive). An
- * exact repeat of an existing side account is allowed: addSideAccount treats
- * that as a no-op.
+ * existing side account, counts the same gains twice. An exact repeat of an
+ * existing side account is allowed: addSideAccount treats that as a no-op.
  */
 export async function findDuplicateSideAccountReason(
   playerId: string,
@@ -496,13 +503,13 @@ export async function findDuplicateSideAccountReason(
   if (player.error || !player.data)
     throw new Error(`Failed to load player ${playerId}: ${player.error?.message}`);
 
-  const key = normalizeRsn(canonicalizeRsn(rsn));
-  if (normalizeRsn(canonicalizeRsn(player.data.rsn as string)) === key) {
+  if (sideAccounts.some((a) => a.rsn === rsn)) return null;
+
+  const key = sideAccountKey(rsn);
+  if (sideAccountKey(player.data.rsn as string) === key) {
     return `"${rsn}" is this player's main account; its gains already count`;
   }
-  const respelled = sideAccounts.find(
-    (a) => a.rsn !== rsn && normalizeRsn(canonicalizeRsn(a.rsn)) === key
-  );
+  const respelled = sideAccounts.find((a) => sideAccountKey(a.rsn) === key);
   if (respelled) {
     return `"${respelled.rsn}" is already tracked as a side account for this player`;
   }

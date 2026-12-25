@@ -64,6 +64,21 @@ describe.skipIf(!stack.reachable)("duplicate side accounts", () => {
     expect(await findDuplicateSideAccountReason(playerId, sideRsn)).toBeNull();
   });
 
+  test("hyphens do not hide the main account or another side account", async () => {
+    expect(
+      await findDuplicateSideAccountReason(playerId, mainRsn.replace(/ /g, "-"))
+    ).toMatch(/main account/i);
+    expect(
+      await findDuplicateSideAccountReason(playerId, sideRsn.replace(/ /g, "-"))
+    ).toMatch(/already tracked/i);
+  });
+
+  test("an exact repeat stays a no-op when another spelling is already stored", async () => {
+    // Rows like this predate the check, so insert it without asking first.
+    await addSideAccount(playerId, sideRsn.toLowerCase().replace(/ /g, "_"));
+    expect(await findDuplicateSideAccountReason(playerId, sideRsn)).toBeNull();
+  });
+
   test("a new name is accepted", async () => {
     expect(
       await findDuplicateSideAccountReason(playerId, `Fresh ${uniqueSuffix()}`)
