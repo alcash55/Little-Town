@@ -15,12 +15,18 @@ export function AccountRecovery(): React.JSX.Element {
   const { outcomeRef, formRef, focusFormNext } = useRecoveryFocus(state, showForm);
   const showOutcome = !showForm && state !== 'checking';
   const checkFailed = state === 'checking' && Boolean(error);
+  // Rechecking removes the button that holds focus, so ask for the form first.
+  const recheckAndFocus = (): void => {
+    focusFormNext();
+    recheckLink();
+  };
+
   return (
     <PageLayout title="Recover your account" maxWidth={480} contentSx={{ alignItems: 'stretch' }}>
       <Stack spacing={3}>
         <RecoveryErrorAlert error={error} />
         {state === 'checking' && !error && <CircularProgress aria-label="Checking recovery link" />}
-        {checkFailed && <Button onClick={recheckLink}>Check link again</Button>}
+        {checkFailed && <Button onClick={recheckAndFocus}>Check link again</Button>}
         {showOutcome && (
           <Stack spacing={3} ref={outcomeRef} tabIndex={-1}>
             <RecoveryNotice

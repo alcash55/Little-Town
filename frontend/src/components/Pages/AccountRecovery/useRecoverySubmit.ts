@@ -20,9 +20,49 @@ interface RecoverySubmit {
   submit: (event: FormEvent) => Promise<void>;
 }
 
+interface InFlight {
+  busy: boolean;
+  begin: () => () => void;
+  /** True once the user has opened a different link than the one that was submitted. */
+  isReplaced: (submitted: string | null) => boolean;
+}
+
+// Busy belongs to the submitted link, so opening another link frees its form at once.
+function useInFlight(token: string | null): InFlight {
+  const [pending, setPending] = useState<{ token: string | null } | null>(null);
+  const currentToken = useRef(token);
+  useEffect(() => {
+    currentToken.current = token;
+  }, [token]);
+  return {
+    busy: pending !== null && pending.token === token,
+    begin: () => {
+      const request = { token };
+      setPending(request);
+      return () => setPending((current) => (current === request ? null : current));
+    },
+    isReplaced: (submitted) => currentToken.current !== submitted,
+  };
+}
+
+function messageOf(cause: unknown): string {
+  return cause instanceof Error ? cause.message : 'Recovery is unavailable. Try again.';
+}
+
+function focusedElement(): HTMLElement | null {
+  return document.activeElement instanceof HTMLElement ? document.activeElement : null;
+}
+
+function finishReset(form: RecoveryForm): void {
+  clearSessionMarker();
+  form.resetPasswords();
+  // Let the existing auth provider drop any cached user without opening a login modal.
+  window.dispatchEvent(new CustomEvent('auth:role-stale'));
+}
+
 export function useRecoverySubmit(options: SubmitOptions): RecoverySubmit {
   const { state, token, form, setState, setError, setInvalidField } = options;
-  const [busy, setBusy] = useState(false);
+  const { busy, begin, isReplaced } = useInFlight(token);
   const focusedBeforeSubmit = useRef<HTMLElement | null>(null);
 
   // The form disables its controls while a request is in flight, and browsers
@@ -49,23 +89,21 @@ export function useRecoverySubmit(options: SubmitOptions): RecoverySubmit {
       document.getElementById(RECOVERY_FIELD_IDS[problem.field])?.focus();
       return;
     }
-    focusedBeforeSubmit.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setBusy(true);
+    focusedBeforeSubmit.current = focusedElement();
+    const end = begin();
     try {
       const body: JsonValue = isReset ? { token, password: form.password } : { email: form.email };
       const value = await callRecovery(isReset ? 'consume' : 'request', body);
-      if (value === 'complete') {
-        clearSessionMarker();
-        form.resetPasswords();
-        // Let the existing auth provider drop any cached user without opening a login modal.
-        window.dispatchEvent(new CustomEvent('auth:role-stale'));
-      }
+      // The user opened another link while this one was in flight. Its answer is about a link
+      // the page no longer shows.
+      if (isReplaced(token)) return;
+      if (value === 'complete') finishReset(form);
       setState(value);
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'Recovery is unavailable. Try again.');
+      if (isReplaced(token)) return;
+      setError(messageOf(error));
     } finally {
-      setBusy(false);
+      end();
     }
   }
 

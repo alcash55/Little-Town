@@ -127,6 +127,36 @@ describe('account recovery states', () => {
     fireEvent.submit(formOf(screen.getByRole('button', { name: 'Set new password' })));
     await screen.findByText(/This recovery link has already been used/);
   });
+  it('ignores a late answer for a link the user has already replaced', async () => {
+    window.history.replaceState(null, '', '/recover#token=link-a');
+    let answerA: (response: Response) => void = () => undefined;
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(reply('ready'))
+      .mockReturnValueOnce(new Promise<Response>((resolve) => (answerA = resolve)))
+      .mockResolvedValueOnce(reply('ready'));
+    vi.stubGlobal('fetch', fetch);
+    renderPage();
+    await screen.findByLabelText(/^New password/);
+    for (const label of ['New password', 'Confirm new password'])
+      fireEvent.change(screen.getByLabelText(new RegExp(`^${label}`)), {
+        target: { value: 'new secure password' },
+      });
+    fireEvent.submit(formOf(screen.getByRole('button', { name: 'Set new password' })));
+    act(() => {
+      window.history.pushState(null, '', '/recover#token=link-b');
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    await screen.findByLabelText(/^New password/);
+    expect(fetch).toHaveBeenCalledTimes(3);
+    await act(async () => answerA(reply('used', 400)));
+    expect(screen.queryByText(/already been used/)).toBeNull();
+    expect(screen.getByLabelText(/^New password/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Set new password' })).toHaveProperty(
+      'disabled',
+      false,
+    );
+  });
   it('shows rate limits and transport errors without a success claim', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 429 })));
     renderPage();
@@ -188,6 +218,22 @@ describe('account recovery states', () => {
       renderPage();
       fireEvent.click(await screen.findByRole('button', { name: 'Request a new link' }));
       await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(/^Email/)));
+    });
+    it('focuses the new password field when Check link again finds a usable link', async () => {
+      window.history.replaceState(null, '', '/recover#token=fixture');
+      vi.stubGlobal(
+        'fetch',
+        vi
+          .fn()
+          .mockResolvedValueOnce(new Response('{}', { status: 500 }))
+          .mockResolvedValueOnce(reply('ready')),
+      );
+      renderPage();
+      const recheck = await screen.findByRole('button', { name: 'Check link again' });
+      recheck.focus();
+      fireEvent.click(recheck);
+      const password = await screen.findByLabelText(/^New password/);
+      await waitFor(() => expect(document.activeElement).toBe(password));
     });
     it('puts focus back on the field after a failed request re-enables the form', async () => {
       // Browsers drop focus when the focused field is disabled mid-request; happy-dom does not.
