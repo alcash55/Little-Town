@@ -7,6 +7,11 @@ import BingoBoard from './BingoBoard';
 // this manual afterEach(cleanup) is required.
 afterEach(() => cleanup());
 
+// The active board reads the signed-in user from the login modal context.
+vi.mock('../../LoginModal/useLoginModal', () => ({
+  useLoginModal: () => ({ user: null }),
+}));
+
 vi.mock('../../../utils/fetchWithAuth', () => ({
   fetchWithAuth: vi.fn(),
 }));
@@ -57,5 +62,24 @@ describe('BingoBoard — ended state (TEAM-BRIEF.md Sprint 15)', () => {
 
     expect(await screen.findByText(/no active bingo/i)).toBeTruthy();
     expect(screen.queryByText(/has ended/i)).toBeNull();
+  });
+});
+
+// WCAG 2.4.2: the active board has its own h1, so it sets the tab title itself.
+describe('BingoBoard document title', () => {
+  it('names the page while an active board shows', async () => {
+    mockedFetchWithAuth.mockResolvedValue(
+      jsonResponse({
+        active: true,
+        bingo: { id: 'bingo-1', name: 'Test Bingo', boardSize: 25 },
+        myTeam: { id: 'team-1', name: 'Team One' },
+        tiles: [],
+      }),
+    );
+
+    renderBoard();
+
+    await screen.findByRole('region', { name: 'Bingo board' });
+    expect(document.title).toBe('Bingo Board | Little Town');
   });
 });
