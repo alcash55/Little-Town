@@ -16,6 +16,7 @@ import {
   screenshotTagSchema,
   screenshotAttributionSchema,
   bingoDeleteSchema,
+  pastStartMessage,
   bingoCloneSchema,
   rsnClaimReassignSchema,
 } from "../lib/validation.js";
@@ -697,6 +698,16 @@ router.put(
 
     const { name, description, status, startDate, endDate, boardSize, teams } =
       req.body as Partial<BingoConfig>;
+
+    // The cron launches a draft whose start has passed. A running or finished
+    // bingo keeps its past start.
+    const pastStart = pastStartMessage(startDate, "startDate");
+    if (pastStart) {
+      const nextStatus = status ?? (await getBingoById(id))?.status;
+      if (nextStatus === "draft") {
+        return res.status(400).json({ success: false, error: pastStart });
+      }
+    }
 
     const response: ApiResponse<BingoConfig> = {
       success: true,

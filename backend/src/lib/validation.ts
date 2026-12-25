@@ -59,23 +59,27 @@ function checkDateOrder(
   }
 }
 
+export function pastStartMessage(
+  start: string | undefined,
+  name: string
+): string | null {
+  return start && Date.parse(start) <= Date.now()
+    ? `${name} is in the past. Check the date and time.`
+    : null;
+}
+
 /**
  * For new bingos only. The snapshot cron starts any draft whose start has
- * passed, so a past start would launch the bingo before it is set up. Updates
- * skip this check because a running bingo's start is always in the past.
+ * passed, so a past start would launch the bingo before it is set up. The
+ * update route checks this itself: only it knows whether the bingo is a draft.
  */
 function checkStartNotPast(
   start: string | undefined,
   name: string,
   ctx: z.RefinementCtx
 ): void {
-  if (start && Date.parse(start) <= Date.now()) {
-    ctx.addIssue({
-      code: "custom",
-      path: [name],
-      message: `${name} is in the past. Check the year.`,
-    });
-  }
+  const message = pastStartMessage(start, name);
+  if (message) ctx.addIssue({ code: "custom", path: [name], message });
 }
 
 // -------------------------------------------------------

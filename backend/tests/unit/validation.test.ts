@@ -538,7 +538,7 @@ describe("a new bingo cannot start in the past", () => {
       endDate: at(hour),
     });
     expect(result.error?.issues[0]?.message).toBe(
-      "startDate is in the past. Check the year."
+      "startDate is in the past. Check the date and time."
     );
   });
 
@@ -549,7 +549,7 @@ describe("a new bingo cannot start in the past", () => {
       end: at(hour),
     });
     expect(result.error?.issues[0]?.message).toBe(
-      "start is in the past. Check the year."
+      "start is in the past. Check the date and time."
     );
   });
 

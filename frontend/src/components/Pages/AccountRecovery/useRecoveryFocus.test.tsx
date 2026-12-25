@@ -23,6 +23,8 @@ it('keeps focus on Check link again when the second check fails too', async () =
   fireEvent.click(first);
 
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
-  const again = await screen.findByRole('button', { name: 'Check link again' });
-  await waitFor(() => expect(document.activeElement).toBe(again));
+  // Look the button up on every try: the pressed one can still be on screen here.
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Check link again' })),
+  );
 });

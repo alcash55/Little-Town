@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useBingoDetails } from './useBingoDetails';
-import { areTeamsValid, stepBlockMessage } from './bingoWizard';
+import { areTeamsValid, needsFutureStart, stepBlockMessage } from './bingoWizard';
 
 // Every request goes through fetchWithAuth — mocked so these tests never
 // touch the network (same convention as useScreenshotSubmission.test.ts /
@@ -339,7 +339,7 @@ describe('useBingoDetails — team names filled out of order', () => {
       endDate: '2099-01-02T00:00:00.000Z',
       numberOfTeams: result.current.numberOfTeams,
       teamNames: result.current.teamNames,
-      isBingo: result.current.isBingo,
+      needsFutureStart: needsFutureStart(result.current.isBingo, result.current.bingoStatus),
     };
     expect(areTeamsValid(fields)).toBe(false);
     expect(stepBlockMessage(2, fields)).toBe('Give every team a name before reviewing.');

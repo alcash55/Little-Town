@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ThemeProvider } from '../../../../layout/Theme';
 import InviteCopyButton from './InviteCopyButton';
 
@@ -23,7 +23,9 @@ describe('InviteCopyButton', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Copy invite link to clipboard' }));
 
-    expect((await screen.findByRole('status')).textContent).toBe('Copied invite link to clipboard');
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toBe('Copied invite link to clipboard'),
+    );
   });
 
   it('announces a failed copy', async () => {
@@ -34,6 +36,6 @@ describe('InviteCopyButton', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Copy invite link to clipboard' }));
 
-    expect((await screen.findByRole('status')).textContent).toBe('Copy failed');
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Copy failed'));
   });
 });

@@ -66,7 +66,7 @@ describe('useCloneDates: start in the past', () => {
     const { result } = renderHook(() => useCloneDates());
     act(() => result.current.handleStartDateChange(hoursFromNow(-1)));
     act(() => result.current.handleEndDateChange(hoursFromNow(5)));
-    expect(result.current.startError).toBe('Start is in the past. Check the year.');
+    expect(result.current.startError).toBe('Start is in the past. Check the date and time.');
     expect(result.current.isRangeValid).toBe(false);
   });
 
