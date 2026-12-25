@@ -196,6 +196,12 @@ export function useBingoDetails(): BingoDetailsState {
     ...fields,
     ...identity,
     ...submit,
+    // A new attempt supersedes the last result; otherwise a failed save shows
+    // under the previous save's success banner.
+    handleSubmit: async () => {
+      setSubmitted(false);
+      await submit.handleSubmit();
+    },
     refetchBingo: load.loadExistingBingo,
     submitted,
     setSubmitted,

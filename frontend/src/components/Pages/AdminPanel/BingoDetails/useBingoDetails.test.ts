@@ -344,3 +344,36 @@ describe('useBingoDetails — team names filled out of order', () => {
     expect(stepBlockMessage(2, fields)).toBe('Give every team a name before reviewing.');
   });
 });
+
+describe('useBingoDetails — success banner after a later failed save', () => {
+  it('hides "saved" once a second save fails', async () => {
+    const existing = {
+      id: 'b1',
+      name: 'Existing',
+      status: 'draft',
+      startDate: '2099-01-01T00:00:00.000Z',
+      endDate: '2099-01-02T00:00:00.000Z',
+      boardSize: 16,
+      numberOfTeams: 2,
+      teams: ['Red', 'Blue'],
+      tasks: [],
+    };
+    let saves = 0;
+    mockedFetchWithAuth.mockImplementation(async (_url, init) => {
+      if (init?.method !== 'PUT') return jsonResponse(200, { data: existing });
+      saves += 1;
+      return saves === 1
+        ? jsonResponse(200, { data: {} })
+        : jsonResponse(500, { error: 'Database unavailable' });
+    });
+    const { result } = renderHook(() => useBingoDetails());
+    await waitFor(() => expect(result.current.isBingo).toBe(true));
+    await act(() => result.current.handleSubmit());
+    expect(result.current.submitted).toBe(true);
+
+    await act(() => result.current.handleSubmit());
+
+    expect(result.current.submitError).toBe('Database unavailable (HTTP 500)');
+    expect(result.current.submitted).toBe(false);
+  });
+});
