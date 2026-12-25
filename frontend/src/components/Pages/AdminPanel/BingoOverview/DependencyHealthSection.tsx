@@ -1,4 +1,4 @@
-import { Alert, Box, Card, CardContent, Stack, Tooltip, Typography } from '@mui/material';
+import { Alert, Box, Card, CardContent, Stack, Typography } from '@mui/material';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import ErrorIcon from '@mui/icons-material/Error';
@@ -45,20 +45,13 @@ function ServiceTile({ service }: { service: ServiceHealth }): ReactElement {
           {meta.label}
           {typeof service.latencyMs === 'number' ? ` · ${service.latencyMs}ms` : ''}
         </Typography>
-        <Tooltip title={service.detail ?? ''} disableHoverListener={!service.detail} arrow>
-          <Typography
-            variant="caption"
-            sx={{
-              color: textSecondary,
-              display: 'block',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {service.detail ?? `Checked ${formatDateTime(service.checkedAt)}`}
-          </Typography>
-        </Tooltip>
+        {/* Wraps instead of clipping: the full text used to sit in a hover-only tooltip. */}
+        <Typography
+          variant="caption"
+          sx={{ color: textSecondary, display: 'block', overflowWrap: 'anywhere' }}
+        >
+          {service.detail ?? `Checked ${formatDateTime(service.checkedAt)}`}
+        </Typography>
       </CardContent>
     </Card>
   );
