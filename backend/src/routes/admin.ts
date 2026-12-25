@@ -56,6 +56,7 @@ import {
   getAllSideAccounts,
   getSideAccountsMissingStartSnapshot,
   addSideAccount,
+  findDuplicateSideAccountReason,
   removeSideAccount,
 } from "../db/players.js";
 import { hiscores } from "../services/hiscores.js";
@@ -1072,6 +1073,14 @@ router.post(
       return res
         .status(404)
         .json({ success: false, error: `Player "${rsn}" not found` });
+
+    const duplicateReason = await findDuplicateSideAccountReason(
+      player.id,
+      sideRsn
+    );
+    if (duplicateReason) {
+      return res.status(409).json({ success: false, error: duplicateReason });
+    }
 
     const sideAccount = await addSideAccount(
       player.id,

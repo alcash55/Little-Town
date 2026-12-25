@@ -2,6 +2,7 @@ import { getDb } from "./client.js";
 import { HiscoreData, SideAccount } from "../types/index.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { findRsnClaimByUser } from "./rsnClaims.js";
+import { canonicalizeRsn, normalizeRsn } from "../lib/rsn.js";
 
 // -------------------------------------------------------
 // Types
@@ -472,6 +473,40 @@ export async function getSideAccounts(
 
   if (error) throw new Error(`Failed to get side accounts: ${error.message}`);
   return (data ?? []) as SideAccount[];
+}
+
+/**
+ * Why a new side account would double count, or null when it is fine.
+ * Deltas from a player's main and side accounts are summed, so a side
+ * account that is the main under another spelling, or a respelling of an
+ * existing side account, counts the same gains twice. Spellings are compared
+ * the way rsn_claims does (underscores as spaces, case-insensitive). An
+ * exact repeat of an existing side account is allowed: addSideAccount treats
+ * that as a no-op.
+ */
+export async function findDuplicateSideAccountReason(
+  playerId: string,
+  rsn: string
+): Promise<string | null> {
+  const db = getDb();
+  const [player, sideAccounts] = await Promise.all([
+    db.from("bingo_players").select("rsn").eq("id", playerId).single(),
+    getSideAccounts(playerId),
+  ]);
+  if (player.error || !player.data)
+    throw new Error(`Failed to load player ${playerId}: ${player.error?.message}`);
+
+  const key = normalizeRsn(canonicalizeRsn(rsn));
+  if (normalizeRsn(canonicalizeRsn(player.data.rsn as string)) === key) {
+    return `"${rsn}" is this player's main account; its gains already count`;
+  }
+  const respelled = sideAccounts.find(
+    (a) => a.rsn !== rsn && normalizeRsn(canonicalizeRsn(a.rsn)) === key
+  );
+  if (respelled) {
+    return `"${respelled.rsn}" is already tracked as a side account for this player`;
+  }
+  return null;
 }
 
 /**
