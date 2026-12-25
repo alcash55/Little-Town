@@ -70,6 +70,24 @@ describe('drafter tab after a failed reload', () => {
   });
 });
 
+describe('while a submit is saving', () => {
+  it('disables Reset Teams until the save finishes', async () => {
+    const server = await open();
+    let finishSave = (): void => undefined;
+    server.delay = ({ method }) =>
+      method === 'POST' ? new Promise((resolve) => (finishSave = resolve)) : undefined;
+    act(() => moveTo({ pool: [], red: ['Cap'], green: ['Dora', 'Bob'] }));
+    fireEvent.click(screen.getByRole('button', { name: /(Submit|Update) Teams/ }));
+
+    await screen.findByRole('button', { name: 'Saving…' });
+    expect(isDisabled('Reset Teams')).toBe(true);
+
+    act(() => finishSave());
+    await screen.findByText('Teams saved successfully!');
+    await waitFor(() => expect(isDisabled('Reset Teams')).toBe(false));
+  });
+});
+
 describe('result of a submit', () => {
   it('scrolls the message into view and leaves focus alone', async () => {
     const server = await open();

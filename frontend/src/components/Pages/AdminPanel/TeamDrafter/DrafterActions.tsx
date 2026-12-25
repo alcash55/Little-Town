@@ -31,7 +31,13 @@ export function DrafterActions(props: DrafterActionsProps): ReactElement {
         </Button>
       )}
       {anyTeamHasPlayers && (
-        <Button variant="outlined" color="error" onClick={resetDraft} sx={buttonSx}>
+        <Button
+          variant="outlined"
+          color="error"
+          disabled={submitting}
+          onClick={resetDraft}
+          sx={buttonSx}
+        >
           Reset Teams
         </Button>
       )}
