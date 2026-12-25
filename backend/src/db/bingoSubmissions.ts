@@ -212,6 +212,34 @@ export function validateApprovalPlayerId(
   return null;
 }
 
+/**
+ * Checks that a reviewer-supplied tile and team belong to the submission's
+ * own bingo. Ids are compared in JS against that bingo's rows rather than
+ * queried by id, so a malformed id is a clean "not found" instead of a
+ * Postgres uuid cast error. Returns null when both are valid.
+ */
+export async function validateSubmissionTarget(
+  bingoId: string,
+  tileId: string,
+  teamId: string
+): Promise<string | null> {
+  const db = getDb();
+  const [tiles, teams] = await Promise.all([
+    db.from("bingo_board_tiles").select("id").eq("bingo_id", bingoId),
+    db.from("bingo_teams").select("id").eq("bingo_id", bingoId),
+  ]);
+  if (tiles.error) throw new Error(tiles.error.message);
+  if (teams.error) throw new Error(teams.error.message);
+
+  if (!(tiles.data ?? []).some((t) => t.id === tileId)) {
+    return "tileId must be a tile on this submission's bingo board";
+  }
+  if (!(teams.data ?? []).some((t) => t.id === teamId)) {
+    return "teamId must be a team in this submission's bingo";
+  }
+  return null;
+}
+
 export interface DropSubmissionAttribution {
   tile_id: string;
   player_id: string | null;
