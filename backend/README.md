@@ -332,24 +332,65 @@ Admins see the reason as `bingo.startWait` and `bingo.missingBaselines` on
 
 ### Side account links
 
-An account cannot be one player's main and another player's side account in the
-same bingo, because its gains would count for both. Database triggers refuse the
-side account link, and refuse registering or renaming a main onto a name someone
-already linked. The API answers 409 and names the other account. Apply migration
-`20261225000200_account_link_conflict.sql` before the backend rollout.
+An account belongs to at most one player in a bingo, as a main or as a side
+account, because its gains would count for both. Capitalization, spaces,
+underscores and hyphens do not make a different name. Database triggers refuse
+the second link, registration or rename, and refuse a second user claiming
+another spelling of a claimed name. The API answers 409, names the player who
+holds the account and says an admin has to remove it. The rule is per bingo,
+because every bingo registers its players again.
 
-Links made before the migration stay as they are. Count them with:
+Apply migrations `20261225000200_account_link_conflict.sql` and
+`20261225000400_one_player_per_account.sql`, in that order, before the backend
+rollout.
+
+Links made before the migrations stay as they are. List every account that more
+than one player holds, with the players who hold it:
 
 ```sql
-SELECT count(*)
-FROM bingo_player_side_accounts s
-JOIN bingo_players owner ON owner.id = s.player_id
-JOIN bingo_players main
-  ON main.bingo_id = owner.bingo_id
- AND main.id <> owner.id
- AND lower(btrim(regexp_replace(main.rsn::text, '[-_\s\u00A0]+', ' ', 'g')))
-   = lower(btrim(regexp_replace(s.rsn, '[-_\s\u00A0]+', ' ', 'g')));
+WITH held AS (
+  SELECT bingo_id, id AS player_id, rsn::text AS player, rsn::text AS account, 'main' AS kind
+  FROM bingo_players
+  UNION ALL
+  SELECT p.bingo_id, p.id, p.rsn::text, s.rsn, 'side account'
+  FROM bingo_player_side_accounts s
+  JOIN bingo_players p ON p.id = s.player_id
+)
+SELECT b.name AS bingo,
+       lower(btrim(regexp_replace(h.account, '[-_\s\u00A0]+', ' ', 'g'))) AS account,
+       count(DISTINCT h.player_id)::int AS players,
+       string_agg(h.player || ' (' || h.kind || ')', ', ' ORDER BY h.player) AS held_by
+FROM held h
+JOIN bingos b ON b.id = h.bingo_id
+GROUP BY b.id, b.name, 2
+HAVING count(DISTINCT h.player_id) > 1
+ORDER BY 1, 2;
 ```
+
+List names that more than one user claimed:
+
+```sql
+SELECT lower(btrim(regexp_replace(c.rsn_normalized, '[-_\s\u00A0]+', ' ', 'g'))) AS account,
+       count(*)::int AS users,
+       string_agg(u.username, ', ' ORDER BY c.claimed_at) AS claimed_by
+FROM rsn_claims c
+JOIN users u ON u.id = c.user_id
+GROUP BY 1
+HAVING count(*) > 1
+ORDER BY 1;
+```
+
+An admin resolves one in the Team Drafter, once the players agree who owns the
+account:
+
+- Held as a side account: open the side accounts of the wrong player and remove
+  it there.
+- Two players with spellings of one main: remove the wrong player from the
+  bingo. This deletes that player's scores, so export or note them first.
+- Claimed by two users: release the wrong claim on the RSN claims tab.
+
+Team Drafter only edits the current bingo. Duplicates in finished bingos change
+no future score and can stay.
 
 ### Team changes during a bingo
 

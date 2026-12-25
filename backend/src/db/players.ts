@@ -34,8 +34,8 @@ export interface PlayerSnapshot {
 // -------------------------------------------------------
 
 /**
- * An account cannot be one player's main and another's side account in the same
- * bingo. Database triggers enforce that and name the other account in `details`.
+ * An account belongs to at most one player in a bingo, as a main or as a side
+ * account. Database triggers enforce that and name the other player in `details`.
  */
 function accountLinkConflict(
   error: { message: string; details?: string | null },
@@ -49,13 +49,54 @@ function accountLinkConflict(
     );
   }
   if (error.message.includes("MAIN_IS_A_SIDE_ACCOUNT")) {
+    return mainIsSideAccount(rsn, error.details || "another player");
+  }
+  if (error.message.includes("SIDE_ACCOUNT_IS_LINKED")) {
     return new AppError(
-      `"${rsn}" is already linked as a side account of ${error.details || "another player"} in this bingo. An admin has to remove that link before it can join as its own player`,
+      `"${rsn}" is already linked as a side account of ${error.details || "another player"} in this bingo. An admin has to remove that link before another player can use it`,
       409,
-      "MAIN_IS_A_SIDE_ACCOUNT"
+      "SIDE_ACCOUNT_IS_LINKED"
+    );
+  }
+  if (error.message.includes("MAIN_IS_REGISTERED")) {
+    return new AppError(
+      `"${rsn}" is already linked to the player ${error.details || rsn} in this bingo. An admin has to remove that player before it can join again`,
+      409,
+      "MAIN_IS_REGISTERED"
     );
   }
   return null;
+}
+
+function mainIsSideAccount(rsn: string, owner: string): AppError {
+  return new AppError(
+    `"${rsn}" is already linked as a side account of ${owner} in this bingo. An admin has to remove that link before it can join as its own player`,
+    409,
+    "MAIN_IS_A_SIDE_ACCOUNT"
+  );
+}
+
+/**
+ * Refuses a name that is a side account in this bingo. registerBingoPlayer
+ * refuses it too, but onboarding saves the account link before it registers.
+ */
+export async function assertNotSideAccount(
+  bingoId: string,
+  rsn: string
+): Promise<void> {
+  const { data, error } = await getDb()
+    .from("bingo_player_side_accounts")
+    .select("rsn, bingo_players!inner(rsn, bingo_id)")
+    .eq("bingo_players.bingo_id", bingoId);
+  if (error) throw new Error(`Failed to check side accounts: ${error.message}`);
+  // PostgREST returns one object here; the generated types say array.
+  const links = (data ?? []) as unknown as Array<{
+    rsn: string;
+    bingo_players: { rsn: string };
+  }>;
+  const key = sideAccountKey(rsn);
+  const held = links.find((link) => sideAccountKey(link.rsn) === key);
+  if (held) throw mainIsSideAccount(rsn, held.bingo_players.rsn);
 }
 
 /**
@@ -137,6 +178,21 @@ export async function getBingoPlayer(
 }
 
 /**
+ * Get a player by name in any spelling the hiscores treat as the same account.
+ * An exact match wins, because older bingos can hold two spellings.
+ */
+export async function findBingoPlayerByName(
+  bingoId: string,
+  rsn: string
+): Promise<BingoPlayer | null> {
+  const exact = await getBingoPlayer(bingoId, rsn);
+  if (exact) return exact;
+  const key = sideAccountKey(rsn);
+  const players = await getBingoPlayers(bingoId);
+  return players.find((player) => sideAccountKey(player.rsn) === key) ?? null;
+}
+
+/**
  * Resolves "which bingo_players row is ME" for a logged-in user — used by
  * GET /api/bingo/board and GET /api/bingo/my-team-data to find the caller's
  * own team. Two sources, in priority order:
@@ -170,9 +226,7 @@ export async function resolveMyBingoPlayer(
 ): Promise<BingoPlayer | null> {
   const claim = await findRsnClaimByUser(userId);
   if (claim) {
-    // getBingoPlayer's plain .eq() is case-insensitive on its own since
-    // rsn became citext (20260910000000) — no ILIKE workaround needed.
-    const claimed = await getBingoPlayer(bingoId, claim.rsn);
+    const claimed = await findBingoPlayerByName(bingoId, claim.rsn);
     if (claimed) return claimed;
     // Claimed an RSN, but it isn't (yet) in THIS bingo's player pool —
     // fall through to the registered_by fallback rather than returning

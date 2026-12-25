@@ -1,6 +1,6 @@
 /**
- * One account may not be a player's main and another player's side account in
- * the same bingo. These tests send the two requests at the same moment, in both
+ * One account belongs to at most one player in a bingo, as a main or as a side
+ * account. These tests send the two requests at the same moment, in both
  * orders, against the real triggers and locks.
  */
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
@@ -14,10 +14,13 @@ import {
   updateSideAccountRsn,
   type BingoPlayer,
 } from "../../src/db/players.js";
+import { upsertRsnClaim } from "../../src/db/rsnClaims.js";
 import {
   deleteTestBingo,
+  deleteTestUser,
   getLocalStackConfig,
   insertTestBingo,
+  insertTestUser,
   resolveDbUrl,
   uniqueSuffix,
   type BingoRow,
@@ -31,6 +34,7 @@ const dbUrl = stack.reachable ? await resolveDbUrl() : null;
 
 const ROUNDS = 40;
 const createdBingoIds: string[] = [];
+const createdUserIds: string[] = [];
 let bingo: BingoRow;
 let owner: BingoPlayer;
 
@@ -46,6 +50,7 @@ afterAll(async () => {
   await Promise.all(
     createdBingoIds.map((id) => deleteTestBingo(id).catch(() => undefined))
   );
+  await Promise.all(createdUserIds.map((id) => deleteTestUser(id)));
 });
 
 /** How many players hold `rsn` as a main, and how many as a side account. */
@@ -87,6 +92,20 @@ async function expectOneWinner(
     sideWon ? { mains: 0, sides: 1 } : { mains: 1, sides: 0 }
   );
   return sideWon ? "side" : "main";
+}
+
+/** Exactly one of two spellings was accepted, and the other got the 409. */
+async function expectOneFulfilled(
+  spellings: string[],
+  results: PromiseSettledResult<unknown>[]
+): Promise<void> {
+  const label = spellings.join(" / ");
+  const refused = results.filter((r) => r.status === "rejected");
+  expect(`${label}: ${refused.length} refused`).toBe(`${label}: 1 refused`);
+  expect(refused[0]).toMatchObject({ reason: { statusCode: 409 } });
+  const holders = await Promise.all(spellings.map(holdersOf));
+  const stored = holders.map((h) => (h.mains ?? 0) + (h.sides ?? 0));
+  expect(stored.sort()).toEqual([0, 1]);
 }
 
 describe.skipIf(!stack.reachable)("the same account in two requests", () => {
@@ -134,6 +153,83 @@ describe.skipIf(!stack.reachable)("the same account in two requests", () => {
         status: "rejected",
         reason: { statusCode: 409 },
       });
+    }
+  });
+
+  test("two players linking one side account never both win", async () => {
+    const other = await registerBingoPlayer(bingo.id, "Link Other");
+    for (let i = 0; i < ROUNDS; i++) {
+      const spellings = [`Shared Alt ${i}`, `shared_alt-${i}`];
+      if (i % 2) spellings.reverse();
+      const results = await Promise.allSettled([
+        addSideAccount(owner.id, spellings[0]),
+        addSideAccount(other.id, spellings[1]),
+      ]);
+      await expectOneFulfilled(spellings, results);
+    }
+  }, 60_000);
+
+  test("two spellings of one main never both register", async () => {
+    for (let i = 0; i < ROUNDS; i++) {
+      const spellings = [`Shared Main ${i}`, `shared-main_${i}`];
+      if (i % 2) spellings.reverse();
+      const results = await Promise.allSettled(
+        spellings.map((rsn) => registerBingoPlayer(bingo.id, rsn))
+      );
+      await expectOneFulfilled(spellings, results);
+    }
+  }, 60_000);
+
+  test("the same registration sent twice at once still returns one player", async () => {
+    for (let i = 0; i < ROUNDS / 2; i++) {
+      const [a, b] = await Promise.all([
+        registerBingoPlayer(bingo.id, `Twice ${i}`),
+        registerBingoPlayer(bingo.id, `twice ${i}`),
+      ]);
+      expect(a.id).toBe(b.id);
+    }
+  }, 60_000);
+
+  test("two users claiming spellings of one account never both win", async () => {
+    const users = await Promise.all([
+      insertTestUser("user", "ClaimRaceA"),
+      insertTestUser("user", "ClaimRaceB"),
+    ]);
+    createdUserIds.push(...users.map((u) => u.id));
+    for (let i = 0; i < ROUNDS; i++) {
+      const name = `claim ${uniqueSuffix()}`.toLowerCase();
+      const spellings = [name, name.replace(/ /g, "-")];
+      const results = await Promise.allSettled(
+        users.map((user, n) => upsertRsnClaim(user.id, spellings[n], spellings[n]))
+      );
+      const refused = results.filter((r) => r.status === "rejected");
+      expect(`${name}: ${refused.length} refused`).toBe(`${name}: 1 refused`);
+      expect(refused[0]).toMatchObject({
+        reason: { statusCode: 409, code: "RSN_TAKEN" },
+      });
+    }
+  }, 60_000);
+
+  test("a second player linking the same side account waits, then is refused", async () => {
+    const other = await registerBingoPlayer(bingo.id, "Link Other");
+    const sql = new SQL(dbUrl!, { max: 1 });
+    try {
+      let second!: Promise<unknown>;
+      await sql.begin(async (tx) => {
+        await tx`INSERT INTO bingo_player_side_accounts (player_id, rsn) VALUES (${owner.id}, 'Held Alt')`;
+        second = addSideAccount(other.id, "held_alt");
+        const early = await Promise.race([
+          second.then(
+            () => "finished",
+            () => "finished"
+          ),
+          Bun.sleep(500).then(() => "waiting"),
+        ]);
+        expect(early).toBe("waiting");
+      });
+      await expect(second).rejects.toMatchObject({ statusCode: 409 });
+    } finally {
+      await sql.close();
     }
   });
 
