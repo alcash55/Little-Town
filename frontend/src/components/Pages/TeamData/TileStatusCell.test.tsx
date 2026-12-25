@@ -18,14 +18,14 @@ describe('TileStatusCell', () => {
     );
 
     const cell = screen.getByText('Done').closest<HTMLElement>('[tabindex]');
-    expect(cell).not.toBeNull();
-    expect(cell?.hasAttribute('aria-label')).toBe(false);
+    if (!cell) throw new Error('expected a focusable status cell');
+    expect(cell.hasAttribute('aria-label')).toBe(false);
 
-    act(() => cell?.focus());
-    fireEvent.focus(cell as HTMLElement);
+    act(() => cell.focus());
+    fireEvent.focus(cell);
 
     const tooltip = await screen.findByRole('tooltip');
     expect(tooltip.textContent).toContain('Completed by Zezima on 3 Jan');
-    expect(cell?.getAttribute('aria-describedby')).toBe(tooltip.id);
+    expect(cell.getAttribute('aria-describedby')).toBe(tooltip.id);
   });
 });
