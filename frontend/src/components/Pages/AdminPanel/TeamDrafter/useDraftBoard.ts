@@ -58,6 +58,8 @@ export interface DraftBoardState {
   /** Last-saved draft layout; used to detect unsaved team changes. */
   savedDraftItems: DraftItems;
   setSavedDraftItems: (items: DraftItems) => void;
+  /** Puts the board back to the last-saved layout. */
+  discardDrags: () => void;
   teamsEverSubmitted: boolean;
   setTeamsEverSubmitted: (submitted: boolean) => void;
   /** Loads all players and rebuilds the DnD items map for `teamList`. */
@@ -90,7 +92,15 @@ function useDraftLayout() {
     },
     [setSavedDraftItems],
   );
-  return { draftItems, setDraftItems, savedDraftItems, setSavedDraftItems, applyServerLayout };
+  const discardDrags = useCallback(() => setDraftItems(savedDraftRef.current), []);
+  return {
+    draftItems,
+    setDraftItems,
+    savedDraftItems,
+    setSavedDraftItems,
+    discardDrags,
+    applyServerLayout,
+  };
 }
 
 export function useDraftBoard(): DraftBoardState {
@@ -99,8 +109,7 @@ export function useDraftBoard(): DraftBoardState {
   const [players, setPlayers] = useState<BingoPlayer[]>([]);
   const [loadingPlayers, setLoadingPlayers] = useState(false);
   const [sideAccountsByPlayerId, setSideAccountsByPlayerId] = useState<SideAccountMap>({});
-  const { draftItems, setDraftItems, savedDraftItems, setSavedDraftItems, applyServerLayout } =
-    useDraftLayout();
+  const { applyServerLayout, ...layout } = useDraftLayout();
   const [teamsEverSubmitted, setTeamsEverSubmitted] = useState(false);
 
   const loadPlayers = useCallback(
@@ -134,10 +143,7 @@ export function useDraftBoard(): DraftBoardState {
     loadingPlayers,
     sideAccountsByPlayerId,
     setSideAccountsByPlayerId,
-    draftItems,
-    setDraftItems,
-    savedDraftItems,
-    setSavedDraftItems,
+    ...layout,
     teamsEverSubmitted,
     setTeamsEverSubmitted,
     loadPlayers,

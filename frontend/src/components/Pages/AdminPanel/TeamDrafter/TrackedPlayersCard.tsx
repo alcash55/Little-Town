@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 import {
+  Alert,
   Autocomplete,
   Box,
   Card,
@@ -81,6 +82,11 @@ export function TrackedPlayersCard(props: TeamDrafterState): ReactElement {
           )}
         </Typography>
         {!loadingPlayers && players.length > 0 && <PlayerSearch {...props} />}
+        {props.rosterError && (
+          <Alert severity="error" sx={{ mb: 2 }}>
+            {props.rosterError}
+          </Alert>
+        )}
         <TrackedPlayersBody {...props} />
       </CardContent>
     </Card>

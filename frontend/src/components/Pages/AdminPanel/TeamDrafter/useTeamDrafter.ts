@@ -41,7 +41,7 @@ export function useTeamDrafter(): TeamDrafterState {
   const { teams } = bingo;
   const reloadPlayers = useCallback(() => loadPlayers(teams), [loadPlayers, teams]);
 
-  const { setSavedDraftItems, setTeamsEverSubmitted } = board;
+  const { discardDrags, setSavedDraftItems, setTeamsEverSubmitted } = board;
   const onSubmitted = useCallback(
     (items: typeof draftItems) => {
       setSavedDraftItems(items);
@@ -50,7 +50,7 @@ export function useTeamDrafter(): TeamDrafterState {
     [setSavedDraftItems, setTeamsEverSubmitted],
   );
   const onReset = useCallback(() => setTeamsEverSubmitted(false), [setTeamsEverSubmitted]);
-  const submit = useDraftSubmit({ draftItems, reloadPlayers, onSubmitted, onReset });
+  const submit = useDraftSubmit({ draftItems, reloadPlayers, onSubmitted, discardDrags, onReset });
 
   const claims = useRsnClaimsAdmin();
   const derived = useDraftDerived({

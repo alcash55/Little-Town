@@ -40,12 +40,14 @@ interface DraftSubmitOptions {
   draftItems: DraftItems;
   reloadPlayers: () => Promise<void>;
   onSubmitted: (items: DraftItems) => void;
+  /** Runs before the reload, which would otherwise keep unsaved drags. */
+  discardDrags: () => void;
   onReset: () => void;
 }
 
 /** Submit or reset the team draft. */
 export function useDraftSubmit(options: DraftSubmitOptions): DraftSubmitState {
-  const { draftItems, reloadPlayers, onSubmitted, onReset } = options;
+  const { draftItems, reloadPlayers, onSubmitted, discardDrags, onReset } = options;
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState(false);
@@ -68,16 +70,17 @@ export function useDraftSubmit(options: DraftSubmitOptions): DraftSubmitState {
 
   const resetDraft = useCallback(async (): Promise<void> => {
     setSubmitError(null);
+    setSubmitSuccess(false);
     const failure = await requestFailure(adminUrl('/bingo/draft'), { method: 'DELETE' });
     if (failure) {
       console.error('resetDraft failed', { error: failure });
       setSubmitError('Could not reset the teams. Please try again.');
       return;
     }
+    discardDrags();
     await reloadPlayers();
     onReset();
-    setSubmitSuccess(false);
-  }, [reloadPlayers, onReset]);
+  }, [reloadPlayers, discardDrags, onReset]);
 
   return { submitting, submitError, submitSuccess, submitDraft, resetDraft };
 }
