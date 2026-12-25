@@ -74,6 +74,8 @@ describe('admin page heading levels', () => {
       reviewing: null,
       reviewError: {},
       dismissReviewError: noop,
+      reviewConflict: null,
+      dismissReviewConflict: () => undefined,
       approve: resolved,
       deny: resolved,
     };
