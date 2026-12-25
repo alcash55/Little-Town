@@ -1,7 +1,11 @@
 import { Router, Request, Response } from "express";
 import { asyncHandler } from "../middleware/errorHandler.js";
 import { LOCAL_DEV_USER_ID, protect, authorize } from "../middleware/auth.js";
-import { ApiResponse, BingoConfig } from "../types/index.js";
+import {
+  ApiResponse,
+  BingoConfig,
+  type WaitingAccount,
+} from "../types/index.js";
 import {
   validateBody,
   bingoDetailsSchema,
@@ -33,10 +37,12 @@ import {
   cloneBingo,
 } from "../db/bingos.js";
 import { refreshStaticData } from "../services/staticDataCron.js";
+import { runFinalScoreRefreshes } from "../services/finalScoreRefresh.js";
 import { refreshAllPlayerSnapshots } from "../services/playerSnapshotCron.js";
 import {
   activateBingoWithSnapshots,
-  snapshotStartAndCurrent,
+  fillMissingBaselines,
+  listMissingBaselines,
   HISCORE_CONCURRENCY,
   PlayerSnapshotResult,
 } from "../services/bingoActivation.js";
@@ -59,7 +65,6 @@ import {
   resetPlayerTeams,
   getSideAccounts,
   getAllSideAccounts,
-  getSideAccountsMissingStartSnapshot,
   addSideAccount,
   findDuplicateSideAccountReason,
   removeSideAccount,
@@ -79,6 +84,8 @@ import {
   getApprovedSubmissionsMissingAttribution,
   countPendingSubmissions,
 } from "../db/bingoSubmissions.js";
+import { getFormerTeamIds } from "../db/teamChanges.js";
+import { saveScoresBeforeMove } from "../services/teamMoves.js";
 import {
   getPlayerStats,
   PlayerStat,
@@ -159,13 +166,25 @@ router.post(
   })
 );
 
+/**
+ * Adds the accounts without a starting score, for the overview warning. A draft
+ * gets its starting scores when it starts, so none are missing before that.
+ */
+async function withMissingBaselines(
+  bingo: BingoConfig | null
+): Promise<BingoConfig | null> {
+  if (!bingo?.id || (bingo.status !== "active" && bingo.status !== "complete"))
+    return bingo;
+  return { ...bingo, missingBaselines: await listMissingBaselines(bingo.id) };
+}
+
 router.get(
   "/bingo/details",
   authorize("admin"),
   asyncHandler(async (req: Request, res: Response) => {
     const response: ApiResponse<BingoConfig | null> = {
       success: true,
-      data: await getActiveBingo(),
+      data: await withMissingBaselines(await getActiveBingo()),
     };
     res.status(200).json(response);
   })
@@ -201,7 +220,7 @@ router.get(
     }> = {
       success: true,
       data: {
-        bingo,
+        bingo: await withMissingBaselines(bingo),
         pendingScreenshots,
         historyDeletionAt: getHiscoreHistoryDeletionDate(bingo),
       },
@@ -219,6 +238,16 @@ router.get(
 // race-guarded UPDATE with completeEndedBingos) rather than a second
 // transition path.
 // -------------------------------------------------------
+
+/**
+ * Starts the last score refresh without making the admin wait for it. The cron
+ * makes any retries.
+ */
+function refreshFinalScoresNow(): void {
+  runFinalScoreRefreshes().catch((e) =>
+    console.error("[admin] Last score refresh failed:", e)
+  );
+}
 
 router.post(
   "/bingo/:bingoId/end",
@@ -245,6 +274,7 @@ router.post(
         .status(409)
         .json({ success: false, error: "Bingo is not active" });
     }
+    refreshFinalScoresNow();
 
     const response: ApiResponse<{
       id: string;
@@ -276,6 +306,13 @@ router.delete(
         .status(404)
         .json({ success: false, error: "No active bingo found" });
 
+    const players = await getBingoPlayers(bingo.id);
+    await saveScoresBeforeMove(
+      { id: bingo.id, status: bingo.status },
+      players
+        .filter((player) => !player.captain_team_id)
+        .map((player) => ({ player, teamId: null }))
+    );
     await resetPlayerTeams(bingo.id);
     res
       .status(200)
@@ -485,6 +522,24 @@ router.get(
 // Must be before /bingo/:id to avoid wildcard match
 // -------------------------------------------------------
 
+function startBlockedMessage(waitingFor: WaitingAccount[]): string {
+  const names = (found: boolean) =>
+    waitingFor.filter((a) => a.found === found).map((a) => a.rsn);
+  const notLoaded = names(true);
+  const notFound = names(false);
+  return [
+    "The bingo did not start because some accounts have no starting score.",
+    notFound.length &&
+      `Not on the hiscores: ${notFound.join(", ")}. Correct or remove ${
+        notFound.length === 1 ? "this name" : "these names"
+      }.`,
+    notLoaded.length &&
+      `The hiscores did not load for: ${notLoaded.join(", ")}. Try again in a few minutes.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 router.post(
   "/bingo/activate",
   authorize("admin"),
@@ -510,8 +565,8 @@ router.post(
         .json({ success: false, error: "No players registered to this bingo" });
     }
 
-    // Activation semantics (TEAM-BRIEF.md Track A item 2): activation fails
-    // with a clear error listing the players whose start snapshots failed,
+    // Activation fails with an error listing the accounts without a starting
+    // score,
     // unless the request explicitly passes { force: true }.
     const { force } = req.body as { force?: unknown };
     if (force !== undefined && typeof force !== "boolean") {
@@ -524,7 +579,7 @@ router.post(
     // flip draft -> active via the activate_bingo RPC. `activated` is false
     // if another request won the activation race in the meantime, or if
     // activation was withheld because snapshots failed (see `blocked`).
-    const { activated, blocked, succeeded, failed } =
+    const { activated, blocked, succeeded, waitingFor } =
       await activateBingoWithSnapshots(bingo.id, {
         force: force === true,
         source: "drafter",
@@ -533,14 +588,8 @@ router.post(
     if (blocked) {
       return res.status(422).json({
         success: false,
-        error:
-          `Activation blocked: start snapshot failed for ${
-            failed.length
-          } player${failed.length !== 1 ? "s" : ""}: ` +
-          `${failed.join(
-            "; "
-          )}. Fix the RSN(s) and retry, or pass { "force": true } to activate anyway.`,
-        data: { succeeded, failed },
+        error: startBlockedMessage(waitingFor),
+        data: { succeeded, waitingFor },
       });
     }
 
@@ -558,7 +607,9 @@ router.post(
       message: `Bingo activated. Snapshots saved for ${succeeded} player${
         succeeded !== 1 ? "s" : ""
       }${
-        failed.length ? `; ${failed.length} failed: ${failed.join(", ")}` : ""
+        waitingFor.length
+          ? `; no starting score for ${waitingFor.map((a) => a.rsn).join(", ")}`
+          : ""
       }.`,
     };
 
@@ -568,8 +619,8 @@ router.post(
 
 // -------------------------------------------------------
 // /bingo/:bingoId/retake-start-snapshots — retry start snapshots for any
-// player on an active bingo who is missing one (e.g. from a forced or
-// cron-driven activation that had failures). Idempotent: players who
+// player on an active bingo who is missing one (e.g. from a forced
+// activation that had failures). The cron does the same every tick. Idempotent: players who
 // already have a start snapshot are skipped, and re-running after a full
 // success is a no-op. Must be before /bingo/:id to avoid the PUT wildcard
 // (different HTTP method anyway, but kept alongside the other /bingo/:id-ish
@@ -598,24 +649,10 @@ router.post(
       });
     }
 
-    const rows = await getAllPlayerSnapshots(bingoId);
-    const missing = rows
-      .filter((row) => row.start === null)
-      .map((row) => row.player);
-    const missingPlayerIds = new Set(missing.map((p) => p.id));
+    const { missingPlayers, succeeded, failed, results, sideResults } =
+      await fillMissingBaselines(bingoId, "drafter");
 
-    // Side accounts missing a start snapshot whose PARENT player already
-    // has one — e.g. added after the bingo went active (TEAM-BRIEF.md
-    // Sprint 7, Track A item 2). Side accounts of a still-`missing` main
-    // player are excluded here since snapshotStartAndCurrent(missing, ...)
-    // below already retakes ALL of that player's side accounts as part of
-    // its own side-account phase — this avoids firing two OSRS lookups for
-    // the same side account in one request.
-    const extraSidePairs = (
-      await getSideAccountsMissingStartSnapshot(bingoId)
-    ).filter((p) => !missingPlayerIds.has(p.playerId));
-
-    if (!missing.length && !extraSidePairs.length) {
+    if (!missingPlayers && !sideResults.length) {
       const response: ApiResponse<{
         results: PlayerSnapshotResult[];
         sideResults: SideSnapshotResult[];
@@ -627,49 +664,20 @@ router.post(
       return res.status(200).json(response);
     }
 
-    // Reuses the same snapshot-taking logic activation uses, scoped to just
-    // the missing players — RSN-change detection (checkRsnChange) runs
-    // inside it too. Re-running this on players who already succeeded is a
-    // no-op thanks to savePlayerSnapshot's "start" upsert-if-absent. Also
-    // retakes those players' side accounts (best-effort — never affects
-    // `succeeded`/`failed` below, which are main-account only).
-    const { succeeded, failed, results, sideResults } = missing.length
-      ? await snapshotStartAndCurrent(bingoId, missing, "drafter")
-      : {
-          succeeded: 0,
-          failed: [] as string[],
-          results: [] as PlayerSnapshotResult[],
-          sideResults: [] as SideSnapshotResult[],
-        };
-
-    // Extended sweep: side accounts missing a start snapshot on players
-    // whose own account was never "missing" above, so the main pass never
-    // touched them.
-    const extraSideResults = extraSidePairs.length
-      ? await snapshotSideAccountTasks(
-          extraSidePairs,
-          ["start", "current"],
-          "drafter"
-        )
-      : [];
-
-    const allSideResults = [...sideResults, ...extraSideResults];
-    const sideFailed = allSideResults.filter((r) => !r.ok);
+    const sideFailed = sideResults.filter((r) => !r.ok);
 
     const response: ApiResponse<{
       results: PlayerSnapshotResult[];
       sideResults: SideSnapshotResult[];
     }> = {
       success: true,
-      data: { results, sideResults: allSideResults },
-      message: `Retook start snapshots for ${succeeded} of ${
-        missing.length
-      } missing player${missing.length !== 1 ? "s" : ""}${
+      data: { results, sideResults },
+      message: `Retook start snapshots for ${succeeded} of ${missingPlayers} missing player${missingPlayers !== 1 ? "s" : ""}${
         failed.length ? `; ${failed.length} still failing` : ""
       }${
-        allSideResults.length
-          ? `; ${allSideResults.length - sideFailed.length}/${
-              allSideResults.length
+        sideResults.length
+          ? `; ${sideResults.length - sideFailed.length}/${
+              sideResults.length
             } side account(s) succeeded`
           : ""
       }.`,
@@ -722,6 +730,7 @@ router.put(
       }),
       message: "Bingo updated successfully",
     };
+    if (status === "complete" || status === "archived") refreshFinalScoresNow();
 
     res.status(200).json(response);
   })
@@ -742,12 +751,17 @@ router.get(
     if (!bingo?.id)
       return res.status(404).json({ success: false, error: "No bingo found" });
 
-    const [rows, sideAccountsByPlayer] = await Promise.all([
+    const [rows, sideAccountsByPlayer, formerTeamIds] = await Promise.all([
       getAllPlayerSnapshots(bingo.id),
       getAllSideAccounts(bingo.id),
+      getFormerTeamIds(bingo.id),
     ]);
     const data = rows.map((row) => ({
       ...row,
+      player: {
+        ...row.player,
+        formerTeamIds: formerTeamIds.get(row.player.id) ?? [],
+      },
       sideAccounts: sideAccountsByPlayer[row.player.id] ?? [],
     }));
     res.status(200).json({ success: true, data });
@@ -783,17 +797,22 @@ router.post(
       getAuditUserId(req)
     );
 
-    // Fetch hiscores and save start snapshot (ignored if already exists)
-    const hiscoreData = await hiscores(rsn);
+    // The player is already registered, so a hiscores problem must not fail
+    // the request. The start of the bingo, or the cron once it runs, retries.
+    const hiscoreData = await hiscores(rsn, { notBefore: new Date() }).catch(
+      (e) => {
+        console.warn(`[admin] No starting score for "${rsn}" yet:`, e);
+        return undefined;
+      }
+    );
     if (!hiscoreData) {
-      // Still register the player but skip the snapshot — they can be refreshed later
-      console.warn(
-        `[admin] Player "${rsn}" not on hiscores at registration time — snapshot skipped.`
-      );
       return res.status(201).json({
         success: true,
         data: { player, startSnapshot: null },
-        message: `Player "${rsn}" registered but has no hiscore data yet. Ensure the RSN is correct and the account is ranked.`,
+        message:
+          hiscoreData === null
+            ? `Player "${rsn}" registered but has no hiscore data yet. Ensure the RSN is correct and the account is ranked.`
+            : `Player "${rsn}" registered. The hiscores did not load, so the starting score will be tried again.`,
       });
     }
     const snapshot = await savePlayerSnapshot(player.id, "start", hiscoreData);
@@ -960,6 +979,37 @@ router.put(
 // Team draft — assign players to teams
 // -------------------------------------------------------
 
+/** A bingo's players, with the teams each one left since it started. */
+async function getRosterWithFormerTeams(bingoId: string) {
+  const [players, formerTeamIds] = await Promise.all([
+    getBingoPlayers(bingoId),
+    getFormerTeamIds(bingoId),
+  ]);
+  return players.map((player) => ({
+    ...player,
+    formerTeamIds: formerTeamIds.get(player.id) ?? [],
+  }));
+}
+
+/** Loads fresh scores for the players these assignments take off a team. */
+async function saveScoresFor(
+  bingo: { id?: string; status?: string },
+  assignments: Array<{ rsn: string; teamId: string | null }>
+): Promise<void> {
+  if (!bingo.id || bingo.status !== "active") return;
+  const teamByRsn = new Map(
+    assignments.map(({ rsn, teamId }) => [rsn.toLowerCase(), teamId])
+  );
+  const players = await getBingoPlayers(bingo.id);
+  await saveScoresBeforeMove(
+    { id: bingo.id, status: bingo.status },
+    players.flatMap((player) => {
+      const teamId = teamByRsn.get(player.rsn.toLowerCase());
+      return teamId === undefined ? [] : [{ player, teamId }];
+    })
+  );
+}
+
 // Set or clear team captain (one captain per team)
 router.patch(
   "/bingo/players/:rsn/captain",
@@ -977,6 +1027,8 @@ router.patch(
         .status(404)
         .json({ success: false, error: "No active bingo found" });
 
+    if (captainTeamId)
+      await saveScoresFor(bingo, [{ rsn, teamId: captainTeamId }]);
     const player = await updatePlayerCaptain(
       bingo.id,
       rsn,
@@ -1010,6 +1062,7 @@ router.patch(
       });
     }
 
+    await saveScoresFor(bingo, [{ rsn, teamId: teamId ?? null }]);
     const player = await updatePlayerTeam(bingo.id, rsn, teamId ?? null);
     res.status(200).json({ success: true, data: player });
   })
@@ -1058,6 +1111,7 @@ router.post(
       });
     }
 
+    await saveScoresFor(bingo, assignments);
     const results = await Promise.allSettled(
       assignments.map(({ rsn, teamId }) =>
         updatePlayerTeam(bingo.id!, rsn, teamId ?? null)
@@ -1152,8 +1206,7 @@ router.post(
     // gets one via activation/retake, neither of which run again on their
     // own (TEAM-BRIEF.md Sprint 7, Track A item 2). Take it immediately,
     // best-effort: a failed lookup (e.g. RSN not yet ranked) doesn't fail
-    // the add — retake-start-snapshots' extended missing-side-account sweep
-    // (below) catches it on a later admin retry. Bingos still in 'draft'
+    // the add — the cron and retake-start-snapshots retry it later. Bingos still in 'draft'
     // get their side accounts' start snapshots the normal way, at
     // activation, so nothing extra is needed here for that case.
     let snapshot: SideSnapshotResult | undefined;
@@ -1161,7 +1214,9 @@ router.post(
       const [result] = await snapshotSideAccountTasks(
         [{ playerId: player.id, sideAccount }],
         ["start", "current"],
-        "drafter"
+        "drafter",
+        false,
+        new Date()
       );
       snapshot = result;
     }
@@ -1370,7 +1425,9 @@ router.post(
     }
 
     // Must resolve to a bingo_players.id on `teamId` within the submission's bingo (contract 2).
-    const rosterPlayers = await getBingoPlayers(submission.bingo_id);
+    const rosterPlayers = await getRosterWithFormerTeams(
+      submission.bingo_id
+    );
     const validationError = validateApprovalPlayerId(
       playerId,
       teamId,
@@ -1510,7 +1567,9 @@ router.patch(
         });
     }
 
-    const rosterPlayers = await getBingoPlayers(submission.bingo_id);
+    const rosterPlayers = await getRosterWithFormerTeams(
+      submission.bingo_id
+    );
     const validationError = validateApprovalPlayerId(
       playerId,
       submission.team_id,

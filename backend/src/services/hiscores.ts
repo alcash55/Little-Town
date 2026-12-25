@@ -112,15 +112,25 @@ async function getHiscoreData(rsn: string): Promise<{
  *     any age) is served as a stale-but-available fallback instead of
  *     failing outright — logged loudly so it's visible in ops, not silent.
  *     With no cached entry at all, the failure still propagates as before.
+ *   - `notBefore` ignores cache entries older than that time. Baselines and
+ *     final scores need it, because a stale entry there changes the result.
  *
  * @see https://runescape.wiki/w/Application_programming_interface#Hiscores_Lite_2
  */
-export async function hiscores(rsn: string): Promise<HiscoreData | null> {
-  return resolveHiscoreWithCache(rsn, CACHE_TTL_MS, {
-    getCached: () => getCachedHiscoreData(rsn),
-    fetchLive: () => fetchAndFormatLive(rsn),
-    upsertCache: (data) => upsertHiscoreCache(rsn, data),
-  });
+export async function hiscores(
+  rsn: string,
+  options: { notBefore?: Date } = {}
+): Promise<HiscoreData | null> {
+  return resolveHiscoreWithCache(
+    rsn,
+    CACHE_TTL_MS,
+    {
+      getCached: () => getCachedHiscoreData(rsn),
+      fetchLive: () => fetchAndFormatLive(rsn),
+      upsertCache: (data) => upsertHiscoreCache(rsn, data),
+    },
+    options.notBefore
+  );
 }
 
 /** Fetches raw hiscores from the OSRS API and shapes them into `HiscoreData`. */

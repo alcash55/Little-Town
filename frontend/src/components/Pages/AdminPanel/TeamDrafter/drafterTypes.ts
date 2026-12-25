@@ -9,6 +9,8 @@ export interface BingoPlayer {
   bingo_id: string;
   team_id: string | null;
   captain_team_id: string | null;
+  /** Teams the player left since the bingo started. */
+  formerTeamIds?: string[];
   rsn: string;
   registered_by: string | null;
   registered_at: string;

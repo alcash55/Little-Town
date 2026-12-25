@@ -140,6 +140,15 @@ export const bingoUpdateSchema = z.object({
 
 const boardTileTypes = ["Kill Count", "Experience", "Drops"] as const;
 
+/** The one amount each tile type counts toward, and what to call it in an error. */
+export const boardTileAmounts = {
+  "Kill Count": { field: "killCount", label: "kill count" },
+  Experience: { field: "experience", label: "XP" },
+  Drops: { field: "dropsAmount", label: "drops amount" },
+} as const;
+
+const pointsMessage = "Every tile needs points: a whole number of 0 or more";
+
 export const boardTileSchema = z
   .object({
     type: z.enum(boardTileTypes),
@@ -147,12 +156,24 @@ export const boardTileSchema = z
       .string()
       .min(1, "Tile task is required")
       .max(100, "Tile task must be 100 characters or fewer"),
-    points: z.number(),
-    killCount: z.number().optional(),
-    experience: z.number().optional(),
-    dropsAmount: z.number().optional(),
+    points: z.number(pointsMessage).int(pointsMessage).min(0, pointsMessage),
+    killCount: z.unknown().optional(),
+    experience: z.unknown().optional(),
+    dropsAmount: z.unknown().optional(),
   })
-  .passthrough(); // tile metadata is stored as-is; only validate the fields we rely on
+  .passthrough() // tile metadata is stored as-is; only validate the fields we rely on
+  // Only the amount the tile's own type uses is needed. It becomes the target,
+  // and a target of 0 would complete the tile for every team at once.
+  .superRefine((tile, ctx) => {
+    const { field, label } = boardTileAmounts[tile.type];
+    const amount = tile[field];
+    if (Number.isInteger(amount) && Number(amount) >= 1) return;
+    ctx.addIssue({
+      code: "custom",
+      path: [field],
+      message: `Enter the ${label} for "${tile.task}": a whole number of 1 or more`,
+    });
+  });
 
 export const boardTilesSchema = z.array(boardTileSchema);
 

@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { useLoginModal } from '../LoginModal/useLoginModal';
 import { OnboardingContext, type OnboardingContextValue } from './OnboardingContext';
 import { useOnboardingGate } from './useOnboardingGate';
+import { useWizardFocusReturn } from './useWizardFocusReturn';
 
 // Lazy: only ever mounted for a signed-in user on their first visit (or via
 // "Show intro"), so its weight (Stepper + 4 step components) shouldn't be
@@ -19,12 +20,12 @@ export function OnboardingProvider({ children }: PropsWithChildren): React.JSX.E
     isAdminRoute: pathname.startsWith('/AdminPanel'),
   });
   const open = openReason !== null;
-  const dismissable = openReason === 'manual';
+  useWizardFocusReturn(openReason);
   const canShowIntro = !!user;
 
   const value = useMemo<OnboardingContextValue>(
-    () => ({ open, showIntro, canShowIntro, dismissable }),
-    [open, showIntro, canShowIntro, dismissable],
+    () => ({ open, showIntro, canShowIntro }),
+    [open, showIntro, canShowIntro],
   );
 
   return (
@@ -35,7 +36,7 @@ export function OnboardingProvider({ children }: PropsWithChildren): React.JSX.E
         // nothing sensible to render as a skeleton for a dialog that hasn't
         // opened yet.
         <Suspense fallback={null}>
-          <OnboardingWizard open={open} dismissable={dismissable} onFinish={finish} />
+          <OnboardingWizard open={open} onFinish={finish} />
         </Suspense>
       )}
     </OnboardingContext.Provider>

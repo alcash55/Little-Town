@@ -215,6 +215,37 @@ describe.skipIf(!suite)("getTeamXpHistory", () => {
     }
   });
 
+  test("a player who changed team leaves their earlier XP with the old team", async () => {
+    const running = await insertTestBingo(
+      `test-xp-history-move-${uniqueSuffix()}`,
+      { status: "active" }
+    );
+    createdBingoIds.push(running.id);
+    const from = await insertTestTeam(running.id, `From ${uniqueSuffix()}`);
+    const to = await insertTestTeam(running.id, `To ${uniqueSuffix()}`);
+    const mover = await insertTestPlayer(
+      running.id,
+      from.id,
+      `Mover${uniqueSuffix()}`
+    );
+    await pushPoint(mover, "start", 1_000, d1);
+    await pushPoint(mover, "current", 1_300, d1);
+    const { error } = await getDb()
+      .from("bingo_players")
+      .update({ team_id: to.id })
+      .eq("id", mover);
+    expect(error).toBeNull();
+    await pushPoint(mover, "current", 1_900, d0);
+
+    const result = await getTeamXpHistory(running.id, [
+      { id: from.id, name: from.name, sortOrder: 0 },
+      { id: to.id, name: to.name, sortOrder: 1 },
+    ]);
+    expect(result.map((t) => t.series.at(-1)?.totalXpGained)).toEqual([
+      300, 600,
+    ]);
+  });
+
   test("a bingo with zero rostered players returns every team with an empty series", async () => {
     const emptyBingo = await insertTestBingo(
       `test-xp-history-empty-${uniqueSuffix()}`

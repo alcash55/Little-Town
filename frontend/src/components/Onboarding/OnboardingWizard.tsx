@@ -1,5 +1,4 @@
-import { clan } from '../../config/clan';
-import { Box, Dialog, DialogContent, DialogTitle, Typography } from '@mui/material';
+import { Box, Dialog, DialogContent } from '@mui/material';
 import type { Theme } from '@mui/material';
 import { appColors } from '../../layout/Theme';
 import { useOnboardingProfile } from './useOnboardingProfile';
@@ -8,18 +7,17 @@ import type { OnboardingStatus } from './OnboardingStatus';
 import { useWizardSteps } from './useWizardSteps';
 import { WizardActions } from './WizardActions';
 import { WizardStepContent } from './WizardStepContent';
+import { WizardSkipHint } from './WizardSkipHint';
 import { WizardStepper } from './WizardStepper';
+import { WizardTitle } from './WizardTitle';
 
 interface Props {
   open: boolean;
-  /**
-   * False on a first-time run: Escape/backdrop-close is disabled and the
-   * flow must be completed once (TEAM-BRIEF.md Track A #1). True when
-   * reopened via "Show intro".
-   */
-  dismissable: boolean;
   onFinish: (status: OnboardingStatus) => void;
 }
+
+const TITLE_ID = 'onboarding-wizard-title';
+const SKIP_HINT_ID = 'onboarding-wizard-skip-hint';
 
 const dialogSlotProps = {
   backdrop: { sx: { backgroundColor: 'rgba(0,0,0,0.7)' } },
@@ -34,36 +32,27 @@ const dialogSlotProps = {
   },
 };
 
-const OnboardingWizard = ({ open, dismissable, onFinish }: Props): React.JSX.Element => {
+const OnboardingWizard = ({ open, onFinish }: Props): React.JSX.Element => {
   // Only fetches while the wizard is actually open.
   const rsn = useRsnConfirmation();
   const profile = useOnboardingProfile(open, rsn.status === 'valid' ? rsn.selected : null);
-  const steps = useWizardSteps({ dismissable, rsnConfirmed: rsn.confirmed, onFinish });
+  const steps = useWizardSteps({ rsnConfirmed: rsn.confirmed, onFinish });
 
   return (
     <Dialog
       open={open}
-      onClose={steps.handleClose}
+      onClose={steps.handleSkip}
       maxWidth="sm"
       fullWidth
       disableScrollLock
-      aria-labelledby="onboarding-wizard-title"
+      aria-labelledby={TITLE_ID}
+      aria-describedby={steps.isLastStep ? undefined : SKIP_HINT_ID}
       slotProps={dialogSlotProps}
     >
-      <DialogTitle id="onboarding-wizard-title">
-        {/* DialogTitle already wraps its children in its own <h2> (an
-            internal Typography variant="h6" component="h2"). Nesting a
-            second variant="h6" Typography here, which defaults to an
-            <h6> element, inside that <h2> is invalid HTML and triggers
-            React's validateDOMNesting warning. component="span" keeps the
-            h6 look (font size/weight/color from the variant's styles)
-            without emitting a second heading element. */}
-        <Typography variant="h6" component="span" sx={{ color: appColors.textPrimary }}>
-          Welcome to {clan.name} Bingo
-        </Typography>
-      </DialogTitle>
+      <WizardTitle id={TITLE_ID} />
 
-      <DialogContent>
+      {/* Scrolls on small screens, so it has to be reachable by keyboard. */}
+      <DialogContent tabIndex={0} role="group" aria-labelledby={TITLE_ID}>
         <WizardStepper activeStep={steps.activeStep} />
         <Box sx={{ minHeight: 220 }}>
           <WizardStepContent
@@ -73,6 +62,7 @@ const OnboardingWizard = ({ open, dismissable, onFinish }: Props): React.JSX.Ele
             onNavigateAway={steps.handleNavigateAway}
           />
         </Box>
+        {!steps.isLastStep && <WizardSkipHint id={SKIP_HINT_ID} />}
       </DialogContent>
 
       <WizardActions
@@ -81,6 +71,7 @@ const OnboardingWizard = ({ open, dismissable, onFinish }: Props): React.JSX.Ele
         nextDisabled={steps.nextDisabled}
         onBack={steps.handleBack}
         onNext={steps.handleNext}
+        onSkip={steps.handleSkip}
       />
     </Dialog>
   );

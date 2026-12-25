@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { patchTile, type EditingTile, type Tile, type TilePatch } from './boardTiles';
+import { applyEdit, startEdit, type EditingTile, type Tile, type TilePatch } from './boardTiles';
 
 interface Options {
   board: Tile[];
@@ -19,16 +19,19 @@ export function useTileEditing({ board, commit }: Options): TileEditingState {
 
   const startEditingTile = (index: number): void => {
     const tile = board.at(index);
-    if (tile) setEditingTile({ index, tile: { ...tile } });
+    if (tile) setEditingTile(startEdit(index, tile));
   };
 
   const updateEditingTile = (fields: TilePatch): void => {
-    if (editingTile) setEditingTile({ ...editingTile, tile: patchTile(editingTile.tile, fields) });
+    if (!editingTile) return;
+    const { task = editingTile.tile.task, ...numbers } = fields;
+    setEditingTile({ ...editingTile, ...numbers, tile: { ...editingTile.tile, task } });
   };
 
   const saveEditingTile = (): void => {
-    if (!editingTile) return;
-    commit((previous) => previous.map((t, i) => (i === editingTile.index ? editingTile.tile : t)));
+    const saved = editingTile && applyEdit(editingTile);
+    if (!saved) return;
+    commit((previous) => previous.map((t, i) => (i === editingTile.index ? saved : t)));
     setEditingTile(null);
   };
 

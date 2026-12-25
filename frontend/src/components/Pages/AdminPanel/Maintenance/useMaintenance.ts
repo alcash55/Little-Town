@@ -48,7 +48,7 @@ export const MAINTENANCE_JOBS: readonly MaintenanceJob[] = [
     id: 'retake-start-snapshots',
     name: 'Retake Start Snapshots',
     description:
-      'Retries start-of-bingo hiscore snapshots for any player on the active bingo who is missing one (e.g. after a forced activation with failures). Idempotent — players who already have a start snapshot are skipped.',
+      'Retries start-of-bingo hiscore snapshots for any player on the active bingo who is missing one (e.g. they joined while the hiscores were down). The server also does this every 20 minutes. Idempotent — players who already have a start snapshot are skipped.',
     path: '/bingo/:bingoId/retake-start-snapshots',
     requiresActiveBingo: true,
   },

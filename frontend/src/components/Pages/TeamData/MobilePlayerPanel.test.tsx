@@ -29,4 +29,15 @@ describe('MobilePlayerPanel', () => {
     );
     expect(screen.getByRole('heading', { name: /Alpha One/ }).tagName).toBe('H2');
   });
+
+  it('says when the player has left the team', () => {
+    render(
+      <ThemeProvider>
+        <MobilePlayerPanel player={{ ...player, formerMember: true }} tiles={[]} />
+      </ThemeProvider>,
+    );
+    expect(screen.getByRole('heading', { name: /Alpha One/ }).textContent).toContain(
+      'Left the team',
+    );
+  });
 });

@@ -34,6 +34,31 @@ export interface PlayerSnapshot {
 // -------------------------------------------------------
 
 /**
+ * An account cannot be one player's main and another's side account in the same
+ * bingo. Database triggers enforce that and name the other account in `details`.
+ */
+function accountLinkConflict(
+  error: { message: string; details?: string | null },
+  rsn: string
+): AppError | null {
+  if (error.message.includes("SIDE_ACCOUNT_IS_A_MAIN")) {
+    return new AppError(
+      `"${error.details || rsn}" is another player's main account in this bingo, so it cannot be linked as a side account`,
+      409,
+      "SIDE_ACCOUNT_IS_A_MAIN"
+    );
+  }
+  if (error.message.includes("MAIN_IS_A_SIDE_ACCOUNT")) {
+    return new AppError(
+      `"${rsn}" is already linked as a side account of ${error.details || "another player"} in this bingo. An admin has to remove that link before it can join as its own player`,
+      409,
+      "MAIN_IS_A_SIDE_ACCOUNT"
+    );
+  }
+  return null;
+}
+
+/**
  * Register a player to a bingo. Returns the existing row if already registered.
  */
 export async function registerBingoPlayer(
@@ -61,7 +86,7 @@ export async function registerBingoPlayer(
     );
 
   if (insertError)
-    throw new Error(
+    throw accountLinkConflict(insertError, rsn) ?? new Error(
       `Failed to register player "${rsn}": ${insertError.message}`
     );
 
@@ -410,11 +435,17 @@ export async function savePlayerSnapshot(
     p_side_account_id: sideAccountId ?? null,
     p_skills: data.skills,
     p_activities: data.activities,
-    p_taken_at: new Date().toISOString(),
+    // The fetch time, not the save time: cached hiscores can be minutes old,
+    // and the database refuses to replace a newer score with an older one.
+    p_taken_at: data.updatedAt.toISOString(),
   });
 
   if (error || !saved)
-    throw new Error(`Failed to save ${type} snapshot: ${error?.message}`);
+    throw new Error(
+      `Failed to save ${type} snapshot: ${
+        error?.message ?? "the scores of this bingo are final"
+      }`
+    );
   return saved as PlayerSnapshot;
 }
 
@@ -667,7 +698,7 @@ export async function addSideAccount(
     );
 
   if (insertError)
-    throw new Error(
+    throw accountLinkConflict(insertError, rsn) ?? new Error(
       `Failed to add side account "${rsn}": ${insertError.message}`
     );
 
@@ -765,6 +796,29 @@ export async function getAllSideAccounts(
     result[row.player_id].push(row);
   }
   return result;
+}
+
+/** Main accounts in a bingo that have no starting score. */
+export async function getPlayersMissingStartSnapshot(
+  bingoId: string
+): Promise<BingoPlayer[]> {
+  const players = await getBingoPlayers(bingoId);
+  if (!players.length) return [];
+
+  const { data, error } = await getDb()
+    .from("bingo_player_hiscores")
+    .select("player_id")
+    .in(
+      "player_id",
+      players.map((p) => p.id)
+    )
+    .is("side_account_id", null)
+    .eq("type", "start");
+  if (error)
+    throw new Error(`Failed to check player snapshots: ${error.message}`);
+
+  const haveStart = new Set((data ?? []).map((row) => row.player_id));
+  return players.filter((p) => !haveStart.has(p.id));
 }
 
 /**

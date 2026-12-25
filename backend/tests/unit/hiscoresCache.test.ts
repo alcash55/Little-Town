@@ -128,4 +128,27 @@ describe("resolveHiscoreWithCache()", () => {
     const result = await resolveHiscoreWithCache("Zezima", TTL_MS, deps());
     expect(result?.skills[0].xp).toBe(7);
   });
+
+  test("a caller that needs newer data skips a cached entry from before that time", async () => {
+    getCached.mockImplementation(async () => ({
+      data: fakeHiscoreData("Zezima", 500),
+      updatedAt: new Date(Date.now() - 60_000).toISOString(),
+    }));
+    const result = await resolveHiscoreWithCache("Zezima", TTL_MS, deps(), new Date());
+    expect(fetchLive).toHaveBeenCalledTimes(1);
+    expect(result?.skills[0].xp).toBe(100);
+  });
+
+  test("a caller that needs newer data gets the failure, not a stale entry", async () => {
+    getCached.mockImplementation(async () => ({
+      data: fakeHiscoreData("Zezima", 500),
+      updatedAt: new Date(Date.now() - 60_000).toISOString(),
+    }));
+    fetchLive.mockImplementation(async () => {
+      throw new Error("hiscores down");
+    });
+    await expect(
+      resolveHiscoreWithCache("Zezima", TTL_MS, deps(), new Date())
+    ).rejects.toThrow("hiscores down");
+  });
 });
