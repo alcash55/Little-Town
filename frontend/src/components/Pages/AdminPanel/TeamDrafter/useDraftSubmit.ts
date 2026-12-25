@@ -1,7 +1,9 @@
 import { useCallback, useState } from 'react';
 import { fetchWithAuth } from '../../../../utils/fetchWithAuth';
 import { adminUrl, requestFailure, responseErrorMessage } from './drafterApi';
-import { draftsEqual, type DraftItems } from './drafterTypes';
+import { draftsEqual, type BingoTeam, type DraftItems } from './drafterTypes';
+import { missingTeamsMessage, partialFailureMessage, type DraftAttempt } from './submitMessages';
+import type { ReloadRoster } from './useRosterLoad';
 
 interface Assignment {
   rsn: string;
@@ -18,7 +20,8 @@ function toAssignments(draftItems: DraftItems): Assignment[] {
 type SubmitOutcome =
   | { kind: 'saved' }
   | { kind: 'partial'; failedMessages: string[] }
-  | { kind: 'error'; message: string };
+  | { kind: 'rejected'; message: string }
+  | { kind: 'unreachable'; message: string };
 
 interface DraftResponseBody {
   data?: { failed?: unknown } | null;
@@ -37,24 +40,12 @@ async function postAssignments(assignments: Assignment[]): Promise<SubmitOutcome
       body: JSON.stringify(assignments),
     });
     if (!res.ok)
-      return { kind: 'error', message: String(new Error(await responseErrorMessage(res))) };
+      return { kind: 'rejected', message: String(new Error(await responseErrorMessage(res))) };
     const failed = failedMessages(await res.json().catch(() => null));
     return failed.length ? { kind: 'partial', failedMessages: failed } : { kind: 'saved' };
   } catch (error) {
-    return { kind: 'error', message: String(error) };
+    return { kind: 'unreachable', message: String(error) };
   }
-}
-
-/**
- * The backend words each failure as `Failed to update team for "<rsn>": ...`,
- * so a player counts as failed when their quoted RSN appears in a message.
- */
-function partialFailureMessage(assignments: Assignment[], messages: string[]): string {
-  const names = assignments
-    .map((a) => a.rsn)
-    .filter((rsn) => messages.some((message) => message.includes(`"${rsn}"`)));
-  const who = names.length ? names.join(', ') : `${messages.length} players`;
-  return `Could not save the team for ${who}. Everyone else was saved. Those changes are still unsaved, so submit again to retry.`;
 }
 
 export interface DraftSubmitState {
@@ -66,19 +57,39 @@ export interface DraftSubmitState {
 }
 
 interface DraftSubmitOptions {
+  teams: BingoTeam[];
   draftItems: DraftItems;
   savedDraftItems: DraftItems;
-  reloadPlayers: () => Promise<void>;
+  reloadPlayers: ReloadRoster;
   onSubmitted: (items: DraftItems) => void;
   /** Runs before the reload, which would otherwise keep unsaved drags. */
   discardDrags: () => void;
   onReset: () => void;
 }
 
+/** Reloads the roster after a failed submit and says what the admin can do about it. */
+async function explainFailure(input: {
+  outcome: Exclude<SubmitOutcome, { kind: 'saved' }>;
+  attempt: DraftAttempt;
+  reloadPlayers: ReloadRoster;
+}): Promise<string> {
+  const { outcome, attempt, reloadPlayers } = input;
+  if (outcome.kind === 'unreachable') return outcome.message;
+  // The reload makes the server layout the saved one. Players that failed
+  // still differ from it, so they stay unsaved and a resubmit retries them. It
+  // also drops a team another admin deleted, which would otherwise stay on the
+  // board and get every resubmit rejected.
+  const fresh = await reloadPlayers();
+  if (outcome.kind === 'partial') {
+    return partialFailureMessage({ ...attempt, failures: outcome.failedMessages, fresh });
+  }
+  return (fresh && missingTeamsMessage({ ...attempt, fresh })) ?? outcome.message;
+}
+
 /** Submit or reset the team draft. */
 export function useDraftSubmit(options: DraftSubmitOptions): DraftSubmitState {
-  const { draftItems, savedDraftItems, reloadPlayers, onSubmitted, discardDrags, onReset } =
-    options;
+  const { teams, draftItems, savedDraftItems, reloadPlayers } = options;
+  const { onSubmitted, discardDrags, onReset } = options;
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitted, setSubmitSuccess] = useState(false);
@@ -87,23 +98,18 @@ export function useDraftSubmit(options: DraftSubmitOptions): DraftSubmitState {
     setSubmitting(true);
     setSubmitError(null);
     setSubmitSuccess(false);
-    const assignments = toAssignments(draftItems);
-    const outcome = await postAssignments(assignments);
+    const outcome = await postAssignments(toAssignments(draftItems));
     if (outcome.kind === 'saved') {
       setSubmitSuccess(true);
       onSubmitted(draftItems);
       // Refresh so team_id values reflect the saved state
       await reloadPlayers();
-    } else if (outcome.kind === 'partial') {
-      setSubmitError(partialFailureMessage(assignments, outcome.failedMessages));
-      // The reload makes the server layout the saved one. The failed players
-      // still differ from it, so they stay unsaved and a resubmit retries them.
-      await reloadPlayers();
     } else {
-      setSubmitError(outcome.message);
+      const attempt = { submitted: draftItems, saved: savedDraftItems, teams };
+      setSubmitError(await explainFailure({ outcome, attempt, reloadPlayers }));
     }
     setSubmitting(false);
-  }, [draftItems, reloadPlayers, onSubmitted]);
+  }, [teams, draftItems, savedDraftItems, reloadPlayers, onSubmitted]);
 
   const resetDraft = useCallback(async (): Promise<void> => {
     setSubmitError(null);

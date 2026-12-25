@@ -1,0 +1,100 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useEffect } from 'react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { installServer, type FakeServer } from './drafterTestServer';
+import { DrafterSection } from './DrafterSection';
+import { useTeamDrafter, type TeamDrafterState } from './useTeamDrafter';
+
+vi.mock('../../../../utils/fetchWithAuth', () => ({ fetchWithAuth: vi.fn() }));
+
+import { fetchWithAuth } from '../../../../utils/fetchWithAuth';
+
+let moveTo: TeamDrafterState['setDraftItems'];
+
+function Harness(): React.JSX.Element {
+  const state = useTeamDrafter();
+  const { setDraftItems } = state;
+  // happy-dom has no layout, so a pointer drag cannot find a drop target.
+  useEffect(() => {
+    moveTo = setDraftItems;
+  }, [setDraftItems]);
+  return <DrafterSection hook={state} />;
+}
+
+const scrolled = vi.fn();
+
+beforeEach(() => {
+  vi.mocked(fetchWithAuth).mockReset();
+  scrolled.mockReset();
+  vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
+    scrolled(this.textContent);
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+async function open(): Promise<FakeServer> {
+  const server = installServer({
+    teams: ['red', 'green'],
+    players: [
+      { rsn: 'Cap', team: 'red', captain: 'red' },
+      { rsn: 'Bob', team: 'red' },
+      { rsn: 'Dora', team: 'green' },
+    ],
+  });
+  render(<Harness />);
+  await screen.findByRole('button', { name: 'Bob' });
+  return server;
+}
+
+const isDisabled = (name: string): boolean =>
+  screen.getByRole('button', { name }).hasAttribute('disabled');
+
+describe('drafter tab after a failed reload', () => {
+  it('shows the error with a working Retry and keeps Submit disabled until it loads', async () => {
+    const server = await open();
+    server.failTeamsGet = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Teams' }));
+
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    expect(screen.getByText(/could not refresh the roster/i)).toBeTruthy();
+    expect(isDisabled('Submit Teams')).toBe(true);
+    expect(scrolled).toHaveBeenCalledWith(expect.stringMatching(/could not refresh the roster/i));
+
+    server.failTeamsGet = false;
+    fireEvent.click(retry);
+    await waitFor(() => expect(screen.queryByText(/could not refresh the roster/i)).toBeNull());
+  });
+});
+
+describe('result of a submit', () => {
+  it('scrolls the message into view and leaves focus alone', async () => {
+    const server = await open();
+    server.draftFailures = ['Bob'];
+    act(() => moveTo({ pool: [], red: ['Cap'], green: ['Dora', 'Bob'] }));
+    const submit = screen.getByRole('button', { name: /(Submit|Update) Teams/ });
+    submit.focus();
+    fireEvent.click(submit);
+
+    await screen.findByText(/Could not save the team for Bob/);
+    await waitFor(() =>
+      expect(scrolled).toHaveBeenLastCalledWith(expect.stringMatching(/team for Bob/)),
+    );
+    const result = screen.getByText(/Could not save the team for Bob/);
+    expect(result.contains(document.activeElement)).toBe(false);
+  });
+});
+
+describe('captains on the board', () => {
+  it('cannot be dragged, and the page says why', async () => {
+    await open();
+    expect(screen.getByRole('button', { name: 'Cap, captain' }).getAttribute('aria-disabled')).toBe(
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Bob' }).getAttribute('aria-disabled')).toBe('false');
+    expect(screen.getByText(/Captains stay on their team/)).toBeTruthy();
+  });
+});

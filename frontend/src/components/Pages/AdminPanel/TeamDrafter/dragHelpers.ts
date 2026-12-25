@@ -83,20 +83,34 @@ export interface DragOrigin {
   rsn: string;
   container: string;
   index: number;
+  /** The last-saved layout when the drag began. */
+  saved: DraftItems;
 }
 
 /**
- * Put a dragged player back where the drag began. A container deleted since
- * then sends them to the pool, and a player removed since then stays removed.
+ * Put a dragged player back where the drag began, or where a roster reload
+ * that landed during the drag now has them. An unsaved move made before the
+ * drag survives the reload, as it does for every other player. A player
+ * removed since then stays removed.
  */
-export function returnToOrigin(items: DraftItems, origin: DragOrigin): DraftItems {
-  const current = containerOf(items, origin.rsn);
-  if (!current) return items;
-  const target = origin.container in items ? origin.container : 'pool';
+export function returnToOrigin(input: {
+  items: DraftItems;
+  origin: DragOrigin;
+  /** The last-saved layout now. */
+  saved: DraftItems;
+}): DraftItems {
+  const { items, origin, saved } = input;
+  const { rsn, container } = origin;
+  if (!containerOf(items, rsn)) return items;
+  const reloaded = origin.saved !== saved;
+  const hadUnsavedMove = container !== containerOf(origin.saved, rsn);
+  const keepOrigin = container in items && (!reloaded || hadUnsavedMove);
+  const target = keepOrigin ? container : (containerOf(saved, rsn) ?? 'pool');
+  const index = keepOrigin ? origin.index : (saved[target] ?? []).indexOf(rsn);
   const without = Object.fromEntries(
-    Object.entries(items).map(([id, rsns]) => [id, rsns.filter((rsn) => rsn !== origin.rsn)]),
+    Object.entries(items).map(([id, rsns]) => [id, rsns.filter((other) => other !== rsn)]),
   );
   const list = [...(without[target] ?? [])];
-  list.splice(Math.min(origin.index, list.length), 0, origin.rsn);
+  list.splice(Math.max(index, 0), 0, rsn);
   return { ...without, [target]: list };
 }

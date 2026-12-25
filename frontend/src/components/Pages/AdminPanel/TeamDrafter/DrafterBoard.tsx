@@ -12,6 +12,10 @@ export interface DrafterBoardProps {
   teams: BingoTeam[];
   draftItems: DraftItems;
   setDraftItems: Dispatch<SetStateAction<DraftItems>>;
+  /** Last-saved layout, where a cancelled drag returns after a mid-drag reload. */
+  savedDraftItems: DraftItems;
+  /** Players the server keeps on the team they captain. */
+  captainRsns: Set<string>;
   /** RSNs with no rsn_claims row yet (admin-entered, not self-claimed). */
   unclaimedRsnSet: Set<string>;
 }
@@ -31,8 +35,8 @@ const overlaySx = {
 };
 
 export function DrafterBoard(props: DrafterBoardProps): ReactElement {
-  const { teams, draftItems, setDraftItems, unclaimedRsnSet } = props;
-  const dnd = useDrafterDnd(draftItems, setDraftItems);
+  const { teams, draftItems, unclaimedRsnSet, captainRsns } = props;
+  const dnd = useDrafterDnd(props);
   const pool = draftItems['pool'] ?? [];
 
   return (
@@ -62,7 +66,7 @@ export function DrafterBoard(props: DrafterBoardProps): ReactElement {
             >
               <DroppableContainer id={team.id} label={team.name} items={draftItems[team.id] ?? []}>
                 {(draftItems[team.id] ?? []).map((rsn) => (
-                  <SortableItem key={rsn} id={rsn} />
+                  <SortableItem key={rsn} id={rsn} isCaptain={captainRsns.has(rsn)} />
                 ))}
               </DroppableContainer>
             </Grid>

@@ -15,7 +15,7 @@ export interface RosterActionsState {
 }
 
 /** Remove a player or change their captain flag, then refresh the roster. */
-export function useRosterActions(reloadPlayers: () => Promise<void>): RosterActionsState {
+export function useRosterActions(reloadPlayers: () => Promise<unknown>): RosterActionsState {
   const [rosterError, setRosterError] = useState<string | null>(null);
   const [removingRsn, setRemovingRsn] = useState<string | null>(null);
   const [captainUpdatingRsn, setCaptainUpdatingRsn] = useState<string | null>(null);

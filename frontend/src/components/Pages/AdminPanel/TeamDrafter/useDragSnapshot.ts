@@ -3,6 +3,13 @@ import type { UniqueIdentifier } from '@dnd-kit/core';
 import { containerOf, returnToOrigin, type DragOrigin } from './dragHelpers';
 import type { DraftItems } from './drafterTypes';
 
+/** The board on screen and the layout it was last loaded or saved with. */
+export interface DraftLayout {
+  draftItems: DraftItems;
+  setDraftItems: Dispatch<SetStateAction<DraftItems>>;
+  savedDraftItems: DraftItems;
+}
+
 export interface DragSnapshot {
   activeId: UniqueIdentifier | null;
   /** Takes the part of a dnd-kit drag-start event it needs. */
@@ -13,10 +20,8 @@ export interface DragSnapshot {
 }
 
 /** Remembers where the dragged player started so a cancelled drag can put them back. */
-export function useDragSnapshot(
-  draftItems: DraftItems,
-  setDraftItems: Dispatch<SetStateAction<DraftItems>>,
-): DragSnapshot {
+export function useDragSnapshot(layout: DraftLayout): DragSnapshot {
+  const { draftItems, setDraftItems, savedDraftItems } = layout;
   // Only the dragged player is restored. Restoring a copy of the whole layout
   // would also undo a roster reload that landed while the drag was in flight.
   const origin = useRef<DragOrigin | null>(null);
@@ -28,10 +33,10 @@ export function useDragSnapshot(
       const container = containerOf(draftItems, active.id);
       if (!container) return;
       const index = draftItems[container]?.indexOf(String(active.id)) ?? 0;
-      origin.current = { rsn: String(active.id), container, index };
+      origin.current = { rsn: String(active.id), container, index, saved: savedDraftItems };
       setActiveId(active.id);
     },
-    [draftItems],
+    [draftItems, savedDraftItems],
   );
 
   const clear = useCallback(() => {
@@ -41,9 +46,10 @@ export function useDragSnapshot(
 
   const onDragCancel = useCallback(() => {
     const start = origin.current;
-    if (start) setDraftItems((items) => returnToOrigin(items, start));
+    if (start)
+      setDraftItems((items) => returnToOrigin({ items, origin: start, saved: savedDraftItems }));
     clear();
-  }, [setDraftItems, clear]);
+  }, [setDraftItems, savedDraftItems, clear]);
 
   return { activeId, onDragStart, onDragCancel, clear };
 }

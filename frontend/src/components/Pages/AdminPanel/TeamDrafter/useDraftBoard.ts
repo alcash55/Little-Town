@@ -20,13 +20,15 @@ interface PlayersBody {
   data?: PlayerRow[] | null;
 }
 
-type PlayersOutcome =
-  | { kind: 'loaded'; players: BingoPlayer[]; sideMap: Record<string, SideAccount[]> }
-  | { kind: 'failed'; error: unknown };
+export interface LoadedPlayers {
+  kind: 'loaded';
+  players: BingoPlayer[];
+  sideMap: Record<string, SideAccount[]>;
+}
 
-const PLAYERS_LOAD_ERROR = 'Could not refresh the roster. The list below may be out of date.';
+type PlayersOutcome = LoadedPlayers | { kind: 'failed'; error: unknown };
 
-async function fetchPlayers(): Promise<PlayersOutcome> {
+export async function fetchPlayers(): Promise<PlayersOutcome> {
   try {
     const res = await fetchWithAuth(adminUrl('/bingo/players'));
     if (!res.ok) throw new Error(`Failed to load players: ${res.statusText}`);
@@ -46,9 +48,6 @@ export interface DraftBoardState {
   setActiveTab: (tab: number) => void;
   /** All players registered to the active bingo */
   players: BingoPlayer[];
-  loadingPlayers: boolean;
-  /** Set when the last roster load failed, so the list on screen may be out of date. */
-  playersError: string | null;
   /** Side accounts keyed by primary player id (from GET /bingo/players). */
   sideAccountsByPlayerId: Record<string, SideAccount[]>;
   setSideAccountsByPlayerId: (
@@ -66,14 +65,14 @@ export interface DraftBoardState {
   discardDrags: () => void;
   teamsEverSubmitted: boolean;
   setTeamsEverSubmitted: (submitted: boolean) => void;
-  /** Loads all players and rebuilds the DnD items map for `teamList`. */
-  loadPlayers: (teamList: BingoTeam[]) => Promise<void>;
+  /** Shows a freshly loaded roster and rebuilds the DnD items map for `teamList`. */
+  applyPlayers: (loaded: LoadedPlayers, teamList: BingoTeam[]) => void;
 }
 
 type SideAccountMap = Record<string, SideAccount[]>;
 
 /**
- * The server layout, plus a ref to it that loadPlayers can read without
+ * The server layout, plus a ref to it that applyPlayers can read without
  * closing over state (it must stay a stable callback). The ref is written in
  * the setter, never during render.
  */
@@ -111,34 +110,20 @@ export function useDraftBoard(): DraftBoardState {
   const [activeTab, setActiveTab] = useState(1);
   const defaultTabResolved = useRef(false);
   const [players, setPlayers] = useState<BingoPlayer[]>([]);
-  const [loadingPlayers, setLoadingPlayers] = useState(false);
-  const [playersError, setPlayersError] = useState<string | null>(null);
   const [sideAccountsByPlayerId, setSideAccountsByPlayerId] = useState<SideAccountMap>({});
   const { applyServerLayout, ...layout } = useDraftLayout();
   const [teamsEverSubmitted, setTeamsEverSubmitted] = useState(false);
 
-  const loadPlayers = useCallback(
-    async (teamList: BingoTeam[]): Promise<void> => {
-      setLoadingPlayers(true);
-      const outcome = await fetchPlayers();
-      if (outcome.kind === 'failed') {
-        console.error('Failed to load players', { error: outcome.error });
-        setPlayersError(PLAYERS_LOAD_ERROR);
-        setLoadingPlayers(false);
-        return;
-      }
-      const { players: playerList, sideMap } = outcome;
-      setPlayersError(null);
+  const applyPlayers = useCallback(
+    ({ players: playerList, sideMap }: LoadedPlayers, teamList: BingoTeam[]): void => {
       setPlayers(playerList);
       setSideAccountsByPlayerId(sideMap);
       if (!defaultTabResolved.current) {
         setActiveTab(playerList.length > 0 ? 0 : 1);
         defaultTabResolved.current = true;
       }
-      const draft = buildDraftItems(playerList, teamList);
-      applyServerLayout(draft, playerList);
+      applyServerLayout(buildDraftItems(playerList, teamList), playerList);
       if (allPlayersAssigned(playerList)) setTeamsEverSubmitted(true);
-      setLoadingPlayers(false);
     },
     [applyServerLayout],
   );
@@ -147,13 +132,11 @@ export function useDraftBoard(): DraftBoardState {
     activeTab,
     setActiveTab,
     players,
-    loadingPlayers,
-    playersError,
     sideAccountsByPlayerId,
     setSideAccountsByPlayerId,
     ...layout,
     teamsEverSubmitted,
     setTeamsEverSubmitted,
-    loadPlayers,
+    applyPlayers,
   };
 }

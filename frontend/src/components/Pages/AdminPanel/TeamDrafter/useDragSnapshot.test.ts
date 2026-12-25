@@ -15,7 +15,7 @@ beforeEach(() => {
 async function mountWithDnd() {
   const hook = renderHook(() => {
     const drafter = useTeamDrafter();
-    const dnd = useDrafterDnd(drafter.draftItems, drafter.setDraftItems);
+    const dnd = useDrafterDnd(drafter);
     return { drafter, dnd };
   });
   await waitFor(() => expect(hook.result.current.drafter.players.length).toBeGreaterThan(0));
@@ -84,6 +84,46 @@ describe('cancelling a drag with Escape', () => {
     expect(draftItems['green']).toEqual(['Eve']);
     expect(draftItems['pool']).toEqual(['Dora']);
     expect(draftItems['blue']).toEqual(['Bob']);
+  });
+
+  it("follows another admin's move of the dragged player that arrived mid-drag", async () => {
+    const server = layout();
+    const { result } = await mountWithDnd();
+    act(() => result.current.dnd.onDragStart({ active: { id: 'Bob' } }));
+    act(() => {
+      result.current.drafter.setDraftItems((items) => ({ ...items, red: [], green: ['Bob'] }));
+    });
+    server.setTeam('Bob', 'blue');
+    await act(async () => {
+      await result.current.drafter.reloadPlayers();
+    });
+    act(() => result.current.dnd.onDragCancel());
+
+    expect(result.current.drafter.draftItems['blue']).toEqual(['Bob']);
+    expect(result.current.drafter.draftIsDirty).toBe(false);
+  });
+
+  it('returns a player with an earlier unsaved move to that move after a mid-drag reload', async () => {
+    const server = layout();
+    const { result } = await mountWithDnd();
+    act(() => {
+      result.current.drafter.setDraftItems((items) => ({ ...items, red: [], green: ['Bob'] }));
+    });
+    act(() => result.current.dnd.onDragStart({ active: { id: 'Bob' } }));
+    act(() => {
+      result.current.drafter.setDraftItems((items) => ({
+        ...items,
+        green: [],
+        pool: ['Bob', 'Dora', 'Eve'],
+      }));
+    });
+    server.setTeam('Bob', 'blue');
+    await act(async () => {
+      await result.current.drafter.reloadPlayers();
+    });
+    act(() => result.current.dnd.onDragCancel());
+
+    expect(result.current.drafter.draftItems['green']).toEqual(['Bob']);
   });
 
   it('restores the dragged player when nothing was reloaded', async () => {

@@ -3,7 +3,6 @@ import {
   Alert,
   Autocomplete,
   Box,
-  Button,
   Card,
   CardContent,
   CircularProgress,
@@ -11,6 +10,7 @@ import {
   Typography,
 } from '@mui/material';
 import { appColors } from '../../../../layout/Theme/appColors';
+import { RosterErrorAlert } from './RosterErrorAlert';
 import { TrackedPlayersList } from './TrackedPlayersList';
 import { cardSx, inputSx, textPrimary, textSecondary } from './teamDrafterStyles';
 import type { TeamDrafterState } from './useTeamDrafter';
@@ -84,22 +84,13 @@ export function TrackedPlayersCard(props: TeamDrafterState): ReactElement {
         </Typography>
         {!loadingPlayers && players.length > 0 && <PlayerSearch {...props} />}
         {props.playersError && (
-          <Alert
-            severity="error"
-            sx={{ mb: 2 }}
-            action={
-              <Button
-                color="inherit"
-                size="small"
-                disabled={props.loadingPlayers}
-                onClick={() => void props.reloadPlayers()}
-              >
-                Retry
-              </Button>
-            }
-          >
-            {props.playersError}
-          </Alert>
+          <Box sx={{ mb: 2 }}>
+            <RosterErrorAlert
+              message={props.playersError}
+              loading={loadingPlayers}
+              onRetry={props.reloadPlayers}
+            />
+          </Box>
         )}
         {props.rosterError && (
           <Alert severity="error" sx={{ mb: 2 }}>

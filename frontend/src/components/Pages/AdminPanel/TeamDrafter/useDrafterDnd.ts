@@ -1,4 +1,4 @@
-import { useCallback, type Dispatch, type SetStateAction } from 'react';
+import { useCallback } from 'react';
 import {
   KeyboardSensor,
   MouseSensor,
@@ -14,9 +14,8 @@ import {
 } from '@dnd-kit/core';
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { moveAcross, reorderWithin, resolveMove, settleAcross } from './dragHelpers';
-import { useDragSnapshot, type DragSnapshot } from './useDragSnapshot';
+import { useDragSnapshot, type DraftLayout, type DragSnapshot } from './useDragSnapshot';
 import { useDrafterCollision } from './useDrafterCollision';
-import type { DraftItems } from './drafterTypes';
 
 export interface DrafterDnd {
   sensors: SensorDescriptor<SensorOptions>[];
@@ -37,13 +36,11 @@ function useDrafterSensors(): SensorDescriptor<SensorOptions>[] {
 }
 
 /** Drag-and-drop behavior for the pool + team containers. */
-export function useDrafterDnd(
-  draftItems: DraftItems,
-  setDraftItems: Dispatch<SetStateAction<DraftItems>>,
-): DrafterDnd {
+export function useDrafterDnd(layout: DraftLayout): DrafterDnd {
+  const { draftItems, setDraftItems } = layout;
   const sensors = useDrafterSensors();
   const { collisionDetection, markMovedToNewContainer } = useDrafterCollision(draftItems);
-  const snapshot = useDragSnapshot(draftItems, setDraftItems);
+  const snapshot = useDragSnapshot(layout);
   const { clear } = snapshot;
 
   const onDragOver = useCallback(

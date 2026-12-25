@@ -34,9 +34,18 @@ export interface FakeServer {
   /** Assignments from the last POST /bingo/draft. */
   posted: Assignment[];
   failPlayersGet: boolean;
+  failTeamsGet: boolean;
   /** RSNs the next draft POSTs report as failed. */
   draftFailures: string[];
   setTeam: (rsn: string, team: string | null) => void;
+  /** Holds back a response that was already read, so a later request can finish first. */
+  delay?: (call: Call) => Promise<void> | undefined;
+}
+
+interface Call {
+  method: string;
+  url: string;
+  body: string;
 }
 
 function playersBody(players: ServerPlayer[]): Json {
@@ -55,6 +64,10 @@ function playersBody(players: ServerPlayer[]): Json {
 
 function postDraft(server: FakeServer, body: string): Response {
   server.posted = JSON.parse(body);
+  // The backend checks every team before it writes anything.
+  if (server.posted.some(({ teamId }) => teamId !== null && !server.teams.includes(teamId))) {
+    return json(400, { success: false, error: 'Every teamId must be a team in this bingo' });
+  }
   const failures = new Set(server.draftFailures);
   for (const { rsn, teamId } of server.posted) {
     if (!failures.has(rsn)) server.setTeam(rsn, teamId);
@@ -63,17 +76,12 @@ function postDraft(server: FakeServer, body: string): Response {
   return json(200, { success: true, data: { succeeded: 0, failed } });
 }
 
-interface Call {
-  method: string;
-  url: string;
-  body: string;
-}
-
 type Handler = (server: FakeServer, call: Call) => Response | null;
 
 const handlers: Handler[] = [
   (server, { method, url }) => {
     if (method !== 'GET' || !url.includes('/bingo/details')) return null;
+    if (server.failTeamsGet) return json(500, { error: 'down' });
     const teamObjects = server.teams.map((id, sortOrder) => ({ id, name: id, sortOrder }));
     return json(200, { data: { id: 'b1', teamObjects } });
   },
@@ -106,14 +114,18 @@ export function installServer(initial: { teams: string[]; players: ServerPlayer[
     players: initial.players,
     posted: [],
     failPlayersGet: false,
+    failTeamsGet: false,
     draftFailures: [],
     setTeam: (rsn, team) => {
       server.players = server.players.map((p) => (p.rsn === rsn ? { ...p, team } : p));
     },
   };
-  mockedFetch.mockImplementation(async (url: string, options?: RequestInit) =>
-    route(server, { url, method: options?.method ?? 'GET', body: String(options?.body) }),
-  );
+  mockedFetch.mockImplementation(async (url: string, options?: RequestInit) => {
+    const call = { url, method: options?.method ?? 'GET', body: String(options?.body) };
+    const response = route(server, call);
+    await server.delay?.(call);
+    return response;
+  });
   return server;
 }
 
