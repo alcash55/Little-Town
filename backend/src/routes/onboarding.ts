@@ -11,7 +11,11 @@ import {
   getBingoPlayer,
   savePlayerSnapshot,
 } from "../db/players.js";
-import { findRsnClaim, upsertRsnClaim } from "../db/rsnClaims.js";
+import {
+  findRsnClaim,
+  findRsnClaimByUser,
+  upsertRsnClaim,
+} from "../db/rsnClaims.js";
 
 const router = Router();
 
@@ -34,6 +38,17 @@ const rsnClaimLimiter = rateLimit({
     code: "RATE_LIMITED",
   },
 });
+
+// GET /api/onboarding/rsn. The RSN linked to the caller's account, or null.
+// The setup wizard reads it so a linked account is never asked to link again
+// on a new browser.
+router.get(
+  "/rsn",
+  asyncHandler(async (req: Request, res: Response) => {
+    const claim = await findRsnClaimByUser(req.user!.id);
+    res.status(200).json({ success: true, data: { rsn: claim?.rsn ?? null } });
+  })
+);
 
 // -------------------------------------------------------
 // POST /api/onboarding/rsn. Body { rsn }. Saves an account-level link,

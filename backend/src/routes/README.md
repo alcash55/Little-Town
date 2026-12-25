@@ -72,6 +72,9 @@ staying reachable by an admin who is currently impersonating someone else. Mount
 
 ### `onboarding.ts`
 
+`GET /api/onboarding/rsn` returns the RSN linked to the caller's account, or `null`. The setup
+wizard reads it and stays closed for a linked account.
+
 `POST /api/onboarding/rsn` — the onboarding wizard's RSN claim (Sprint 11, Track A frozen
 contract). `protect`-gated (effective-user aware — impersonation applies) plus a per-IP rate
 limit (same posture as `hiscores.ts`'s public proxy limiter, since this route also drives a
