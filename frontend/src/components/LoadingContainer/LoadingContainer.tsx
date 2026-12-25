@@ -1,6 +1,6 @@
 import React, { ReactNode } from 'react';
 import { Box, CircularProgress, Portal, Stack, Typography } from '@mui/material';
-import LittleTownAnimation from '../../assets/Images/LittleTownAnimation.gif';
+import LittleTownAnimation from '../../assets/Images/LittleTownAnimation.webp';
 import { clan } from '../../config/clan';
 import { darkTheme } from '../../layout/Theme';
 
