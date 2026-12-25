@@ -157,6 +157,17 @@ describe.skipIf(!stack.reachable)("POST /bingo/draft", () => {
   });
 });
 
+describe.skipIf(!stack.reachable)("DELETE /bingo/draft", () => {
+  test("resets teams instead of matching DELETE /bingo/:bingoId", async () => {
+    await patch(`/bingo/players/${rsn}/team`, { teamId: team.id });
+    const res = await jsonRequest(port, "DELETE", "/api/admin/bingo/draft", {
+      token,
+    });
+    expect(res.status).toBe(200);
+    expect(await teamIdOf(rsn)).toBeNull();
+  });
+});
+
 describe.skipIf(!stack.reachable)("PATCH /bingo/players/:rsn/captain", () => {
   test("still rejects a team from another bingo (set_team_captain RPC check)", async () => {
     const res = await patch(`/bingo/players/${rsn}/captain`, {

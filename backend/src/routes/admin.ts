@@ -262,6 +262,25 @@ router.post(
   })
 );
 
+// Reset all team assignments for the active bingo. Must be before
+// DELETE /bingo/:bingoId, which would otherwise match "draft" as an id.
+router.delete(
+  "/bingo/draft",
+  authorize("admin"),
+  asyncHandler(async (req: Request, res: Response) => {
+    const bingo = await getActiveBingo();
+    if (!bingo?.id)
+      return res
+        .status(404)
+        .json({ success: false, error: "No active bingo found" });
+
+    await resetPlayerTeams(bingo.id);
+    res
+      .status(200)
+      .json({ success: true, message: "All team assignments have been reset" });
+  })
+);
+
 // -------------------------------------------------------
 // DELETE /bingo/:bingoId — delete a bingo (TEAM-BRIEF.md Sprint 17, Track
 // A2). Frozen contract. THE only destructive endpoint in the codebase.
@@ -926,7 +945,7 @@ router.put(
 );
 
 // -------------------------------------------------------
-// Team draft — assign players to teams and reset
+// Team draft — assign players to teams
 // -------------------------------------------------------
 
 // Set or clear team captain (one captain per team)
@@ -1035,24 +1054,6 @@ router.post(
       }.`,
       data: { succeeded, failed },
     });
-  })
-);
-
-// Reset all team assignments for the active bingo
-router.delete(
-  "/bingo/draft",
-  authorize("admin"),
-  asyncHandler(async (req: Request, res: Response) => {
-    const bingo = await getActiveBingo();
-    if (!bingo?.id)
-      return res
-        .status(404)
-        .json({ success: false, error: "No active bingo found" });
-
-    await resetPlayerTeams(bingo.id);
-    res
-      .status(200)
-      .json({ success: true, message: "All team assignments have been reset" });
   })
 );
 
