@@ -3,7 +3,6 @@ import type { OnboardingStatus } from './OnboardingStatus';
 import { RSN_STEP_INDEX, STEP_LABELS } from './wizardSteps';
 
 interface WizardStepsOptions {
-  dismissable: boolean;
   rsnConfirmed: boolean;
   onFinish: (status: OnboardingStatus) => void;
 }
@@ -15,31 +14,19 @@ interface WizardSteps {
   handleNext: () => void;
   handleBack: () => void;
   handleNavigateAway: () => void;
-  handleClose: () => void;
+  handleSkip: () => void;
 }
 
 /**
  * Step navigation for the wizard.
  *
- * Clicking a step's "go to X" link mid-wizard closes it the same way
- * dismissing does, except on the last step: following the Resources
- * link there is functionally finishing the tour, not bailing early. On a
- * first-time (non-dismissable) run, an early "go to X" link still
- * navigates (nothing stops the user reading that page), but it no longer
- * closes/persists the wizard. Removing "Skip intro" would be cosmetic if
- * this stayed an equivalent escape hatch. The dialog is mounted above the
- * router outlet, so it simply stays open over the new page until the flow
- * is actually finished.
- *
- * Escape/backdrop click (MUI passes both through this same onClose, with
- * `reason` distinguishing them, irrelevant here since both are blocked
- * the same way). On a first-time run this is a no-op: the flow must be
- * completed once. Reopened via "Show intro", it counts the same as
- * walking away: nothing here is destructive, and it's reachable again any
- * time via "Show intro".
+ * Skip setup, Escape, a click outside and following a step's "go to X" link
+ * all leave the same way: the wizard closes and is recorded as skipped, on a
+ * first visit too. Nothing here is destructive and "Show intro" reopens it.
+ * On the last step, following the link is finishing the tour, not leaving
+ * early.
  */
 export function useWizardSteps({
-  dismissable,
   rsnConfirmed,
   onFinish,
 }: WizardStepsOptions): WizardSteps {
@@ -63,12 +50,10 @@ export function useWizardSteps({
       onFinish('completed');
       return;
     }
-    if (dismissable) onFinish('skipped');
+    onFinish('skipped');
   };
 
-  const handleClose = () => {
-    if (dismissable) onFinish('skipped');
-  };
+  const handleSkip = () => onFinish('skipped');
 
   return {
     activeStep,
@@ -77,6 +62,6 @@ export function useWizardSteps({
     handleNext,
     handleBack,
     handleNavigateAway,
-    handleClose,
+    handleSkip,
   };
 }

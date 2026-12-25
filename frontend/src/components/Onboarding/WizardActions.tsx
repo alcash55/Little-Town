@@ -7,6 +7,7 @@ interface WizardActionsProps {
   nextDisabled: boolean;
   onBack: () => void;
   onNext: () => void;
+  onSkip: () => void;
 }
 
 export function WizardActions({
@@ -15,10 +16,16 @@ export function WizardActions({
   nextDisabled,
   onBack,
   onNext,
+  onSkip,
 }: WizardActionsProps): React.JSX.Element {
   return (
-    <DialogActions sx={{ px: 3, pb: 2.5, justifyContent: 'flex-end' }}>
-      <Box sx={{ display: 'flex', gap: 1 }}>
+    <DialogActions sx={{ px: 3, pb: 2.5, flexWrap: 'wrap', gap: 1 }}>
+      {!isLastStep && (
+        <Button onClick={onSkip} sx={{ color: appColors.textSecondary }}>
+          Skip setup
+        </Button>
+      )}
+      <Box sx={{ display: 'flex', gap: 1, ml: 'auto' }}>
         <Button
           onClick={onBack}
           disabled={activeStep === 0}

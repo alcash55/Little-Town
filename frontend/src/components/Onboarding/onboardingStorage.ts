@@ -43,9 +43,8 @@ export function writeRecord(key: string, status: OnboardingStatus): boolean {
     localStorage.setItem(key, JSON.stringify(record));
     return true;
   } catch {
-    // Quota or blocked storage. The first-run wizard cannot be dismissed, so
-    // a throw here would trap the user behind it; they just see it again on
-    // the next visit, the same as readRecord treating a broken store as empty.
+    // Quota or blocked storage. A throw here would leave the wizard open
+    // when the user closes it; they just see it again on the next visit, the same as readRecord treating a broken store as empty.
     return false;
   }
 }

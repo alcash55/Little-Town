@@ -4,7 +4,7 @@ import type { OnboardingStatus } from './OnboardingStatus';
 import { onboardingKey, readRecord, writeRecord } from './onboardingStorage';
 import { useRsnLink } from './useRsnLink';
 
-type OpenReason = 'auto' | 'manual';
+export type OpenReason = 'auto' | 'manual';
 
 interface GateInput {
   user: User | null;

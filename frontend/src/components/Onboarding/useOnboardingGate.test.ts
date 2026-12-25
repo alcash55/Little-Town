@@ -25,8 +25,8 @@ afterEach(() => {
 
 describe('useOnboardingGate — storage that refuses writes', () => {
   it('still closes the wizard when the finished record cannot be saved', async () => {
-    // Quota exceeded or a storage-blocked browser: the first-run wizard is not
-    // dismissable, so a throw here would leave the user stuck behind it.
+    // Quota exceeded or a storage-blocked browser: a throw
+    // here would leave the user stuck behind the wizard.
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
     });

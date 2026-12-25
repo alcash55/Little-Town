@@ -24,6 +24,7 @@ describe('onboarding gold buttons', () => {
           nextDisabled={false}
           onBack={() => undefined}
           onNext={() => undefined}
+          onSkip={() => undefined}
         />
       </ThemeProvider>,
     );

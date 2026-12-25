@@ -99,8 +99,8 @@ afterEach(() => {
 
 // Regression coverage for B6 (TEAM-BRIEF.md Sprint 17, Track B1 #4): the
 // auto-open wizard used to fire on ANY route for any signed-in user with no
-// onboarding record, including /AdminPanel/* — where it's non-dismissable
-// and blocks the page underneath entirely. See useOnboarding.tsx's B6
+// onboarding record, including /AdminPanel/*, where it covers the page
+// the admin came for. See useOnboarding.tsx's B6
 // comment for the route-vs-role rationale.
 describe('OnboardingProvider — B6 admin-trap fix (bug-report investigation)', () => {
   it('does not auto-open for a first-time admin landing directly on an /AdminPanel/* route', () => {
