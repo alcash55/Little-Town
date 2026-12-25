@@ -16,6 +16,8 @@ export function CopyStatus({ message }: CopyStatusProps): React.JSX.Element {
       role="status"
       sx={{
         position: 'absolute',
+        top: 0,
+        left: 0,
         width: 1,
         height: 1,
         overflow: 'hidden',
