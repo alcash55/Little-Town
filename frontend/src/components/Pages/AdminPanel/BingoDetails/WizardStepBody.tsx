@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { BoardTeamsStep } from './BoardTeamsStep';
 import { EventStep } from './EventStep';
 import { ReviewStep } from './ReviewStep';
+import { pastStartError } from './bingoWizard';
 import type { BingoDetailsState } from './useBingoDetails';
 
 interface Props {
@@ -18,6 +19,7 @@ export function WizardStepBody({ step, details, onEdit }: Props): ReactElement |
           bingoName={details.bingoName}
           startDate={details.startDate}
           endDate={details.endDate}
+          startError={details.isBingo ? undefined : pastStartError(details.startDate)}
           minStartDate={details.minStartDate}
           minEndDate={details.minEndDate}
           onNameChange={details.setBingoName}

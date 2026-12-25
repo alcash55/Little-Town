@@ -39,8 +39,8 @@ function StepNav({ step, advance }: Pick<Wizard, 'step' | 'advance'>): ReactElem
 }
 
 function wizardFields(details: BingoDetailsState): WizardFields {
-  const { bingoName, startDate, endDate, numberOfTeams, teamNames } = details;
-  return { bingoName, startDate, endDate, numberOfTeams, teamNames };
+  const { bingoName, startDate, endDate, numberOfTeams, teamNames, isBingo } = details;
+  return { bingoName, startDate, endDate, numberOfTeams, teamNames, isBingo };
 }
 
 function WizardForm({

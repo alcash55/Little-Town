@@ -12,6 +12,8 @@ export interface WizardFields {
   endDate: string;
   numberOfTeams: number;
   teamNames: string[];
+  /** True when editing a saved bingo, false when creating one. */
+  isBingo: boolean;
 }
 
 /** True when both dates are set and the end is strictly after the start. */
@@ -19,7 +21,16 @@ export function isEndAfterStart(startDate: string, endDate: string): boolean {
   return Boolean(startDate && endDate && new Date(endDate) > new Date(startDate));
 }
 
-export function areDatesValid({ bingoName, startDate, endDate }: WizardFields): boolean {
+/** Why a new bingo cannot use this start. The server starts a draft whose start has passed. */
+export function pastStartError(startDate: string): string | undefined {
+  return startDate && new Date(startDate).getTime() <= Date.now()
+    ? 'Start is in the past. Check the year.'
+    : undefined;
+}
+
+export function areDatesValid({ bingoName, startDate, endDate, isBingo }: WizardFields): boolean {
+  // A running bingo's start is always past, so only a new one is checked.
+  if (!isBingo && pastStartError(startDate)) return false;
   return Boolean(bingoName.trim()) && isEndAfterStart(startDate, endDate);
 }
 
@@ -41,6 +52,8 @@ function hasDuplicateTeamNames({ numberOfTeams, teamNames }: WizardFields): bool
 /** The message explaining why the wizard can't move to `next`, or null if it can. */
 export function stepBlockMessage(next: number, fields: WizardFields): string | null {
   if (next > 0 && !areDatesValid(fields)) {
+    const pastStart = fields.isBingo ? undefined : pastStartError(fields.startDate);
+    if (pastStart) return pastStart;
     return 'Enter a bingo name and choose an end date after the start.';
   }
   if (next > 1 && !areTeamsValid(fields)) return 'Give every team a name before reviewing.';

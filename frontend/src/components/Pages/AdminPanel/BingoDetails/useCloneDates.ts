@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 
 import { toIso } from './bingoForm';
-import { isEndAfterStart } from './bingoWizard';
+import { isEndAfterStart, pastStartError } from './bingoWizard';
 
 export function useCloneDates(): {
   startDate: string;
@@ -9,6 +9,7 @@ export function useCloneDates(): {
   minStartDate: Date;
   minEndDateTime: Date;
   isRangeValid: boolean;
+  startError: string | undefined;
   endError: string | undefined;
   handleStartDateChange: (date: Date | null) => void;
   handleEndDateChange: (date: Date | null) => void;
@@ -36,9 +37,11 @@ export function useCloneDates(): {
 
   const handleEndDateChange = (newDate: Date | null): void => setEndDate(toIso(newDate));
 
-  const isRangeValid = isEndAfterStart(startDate, endDate);
+  const startError = pastStartError(startDate);
+  const endsAfterStart = isEndAfterStart(startDate, endDate);
+  const isRangeValid = endsAfterStart && !startError;
   const endError =
-    startDate && endDate && !isRangeValid ? 'End must be after the start.' : undefined;
+    startDate && endDate && !endsAfterStart ? 'End must be after the start.' : undefined;
 
   return {
     startDate,
@@ -46,6 +49,7 @@ export function useCloneDates(): {
     minStartDate,
     minEndDateTime,
     isRangeValid,
+    startError,
     endError,
     handleStartDateChange,
     handleEndDateChange,

@@ -339,6 +339,7 @@ describe('useBingoDetails — team names filled out of order', () => {
       endDate: '2099-01-02T00:00:00.000Z',
       numberOfTeams: result.current.numberOfTeams,
       teamNames: result.current.teamNames,
+      isBingo: result.current.isBingo,
     };
     expect(areTeamsValid(fields)).toBe(false);
     expect(stepBlockMessage(2, fields)).toBe('Give every team a name before reviewing.');

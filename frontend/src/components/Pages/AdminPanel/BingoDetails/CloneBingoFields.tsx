@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { Stack, TextField } from '@mui/material';
 import { DateTimePicker } from '@mui/x-date-pickers';
+import { requiredDateField } from './requiredDateField';
 
 interface Props {
   name: string;
@@ -8,6 +9,7 @@ interface Props {
   endDate: string;
   minStartDate: Date;
   minEndDateTime: Date;
+  startError?: string;
   endError?: string;
   onNameChange: (name: string) => void;
   onStartDateChange: (date: Date | null) => void;
@@ -20,6 +22,7 @@ export function CloneBingoFields({
   endDate,
   minStartDate,
   minEndDateTime,
+  startError,
   endError,
   onNameChange,
   onStartDateChange,
@@ -37,28 +40,21 @@ export function CloneBingoFields({
       />
       <DateTimePicker
         label="Start"
-        views={['day', 'month', 'hours']}
+        views={['year', 'month', 'day', 'hours']}
         showDaysOutsideCurrentMonth
         minDate={minStartDate}
         value={startDate ? new Date(startDate) : null}
         onChange={onStartDateChange}
-        slotProps={{ textField: { required: true, error: false, fullWidth: true } }}
+        slotProps={requiredDateField(startError)}
       />
       <DateTimePicker
         label="End"
-        views={['day', 'month', 'hours']}
+        views={['year', 'month', 'day', 'hours']}
         showDaysOutsideCurrentMonth
         minDateTime={minEndDateTime}
         value={endDate ? new Date(endDate) : null}
         onChange={onEndDateChange}
-        slotProps={{
-          textField: {
-            required: true,
-            error: Boolean(endError),
-            helperText: endError,
-            fullWidth: true,
-          },
-        }}
+        slotProps={requiredDateField(endError)}
       />
     </Stack>
   );

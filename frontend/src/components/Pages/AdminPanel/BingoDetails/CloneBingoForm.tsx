@@ -52,6 +52,7 @@ export function CloneBingoForm({
           endDate={endDate}
           minStartDate={dates.minStartDate}
           minEndDateTime={dates.minEndDateTime}
+          startError={dates.startError}
           endError={dates.endError}
           onNameChange={setName}
           onStartDateChange={dates.handleStartDateChange}

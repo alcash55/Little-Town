@@ -59,6 +59,25 @@ function checkDateOrder(
   }
 }
 
+/**
+ * For new bingos only. The snapshot cron starts any draft whose start has
+ * passed, so a past start would launch the bingo before it is set up. Updates
+ * skip this check because a running bingo's start is always in the past.
+ */
+function checkStartNotPast(
+  start: string | undefined,
+  name: string,
+  ctx: z.RefinementCtx
+): void {
+  if (start && Date.parse(start) <= Date.now()) {
+    ctx.addIssue({
+      code: "custom",
+      path: [name],
+      message: `${name} is in the past. Check the year.`,
+    });
+  }
+}
+
 // -------------------------------------------------------
 // Bingo details (POST /bingo/details)
 // -------------------------------------------------------
@@ -76,9 +95,10 @@ export const bingoDetailsSchema = z.object({
       { message: "Team names must be unique" }
     )
     .optional(),
-}).superRefine((v, ctx) =>
-  checkDateOrder(v, { start: "start", end: "end" }, ctx)
-);
+}).superRefine((v, ctx) => {
+  checkDateOrder(v, { start: "start", end: "end" }, ctx);
+  checkStartNotPast(v.start, "start", ctx);
+});
 
 // -------------------------------------------------------
 // Bingo update (PUT /bingo/:id)
@@ -283,13 +303,14 @@ export const bingoCloneSchema = z.object({
   name: z.string().min(1, "Bingo name is required"),
   startDate: z.string().min(1, "startDate is required"),
   endDate: z.string().min(1, "endDate is required"),
-}).superRefine((v, ctx) =>
+}).superRefine((v, ctx) => {
   checkDateOrder(
     { start: v.startDate, end: v.endDate },
     { start: "startDate", end: "endDate" },
     ctx
-  )
-);
+  );
+  checkStartNotPast(v.startDate, "startDate", ctx);
+});
 
 // -------------------------------------------------------
 // Reassign a claimed RSN to a different user (PATCH

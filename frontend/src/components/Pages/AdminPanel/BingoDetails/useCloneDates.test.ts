@@ -58,3 +58,23 @@ describe('useCloneDates — end must come after start', () => {
     expect(result.current.endDate).toBe('');
   });
 });
+
+describe('useCloneDates: start in the past', () => {
+  const hoursFromNow = (hours: number) => new Date(Date.now() + hours * 60 * 60 * 1000);
+
+  it('reports the past start and refuses the range', () => {
+    const { result } = renderHook(() => useCloneDates());
+    act(() => result.current.handleStartDateChange(hoursFromNow(-1)));
+    act(() => result.current.handleEndDateChange(hoursFromNow(5)));
+    expect(result.current.startError).toBe('Start is in the past. Check the year.');
+    expect(result.current.isRangeValid).toBe(false);
+  });
+
+  it('accepts a start later today', () => {
+    const { result } = renderHook(() => useCloneDates());
+    act(() => result.current.handleStartDateChange(hoursFromNow(1)));
+    act(() => result.current.handleEndDateChange(hoursFromNow(5)));
+    expect(result.current.startError).toBeUndefined();
+    expect(result.current.isRangeValid).toBe(true);
+  });
+});

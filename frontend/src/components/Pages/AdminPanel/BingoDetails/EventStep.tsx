@@ -1,12 +1,14 @@
 import type { ReactElement } from 'react';
 import { Box, Stack, TextField, Typography } from '@mui/material';
 import { DateTimePicker } from '@mui/x-date-pickers';
+import { requiredDateField } from './requiredDateField';
 import { clan } from '../../../../config/clan';
 
 interface Props {
   bingoName: string;
   startDate: string;
   endDate: string;
+  startError?: string;
   minStartDate: Date;
   minEndDate: Date;
   onNameChange: (name: string) => void;
@@ -14,10 +16,13 @@ interface Props {
   onEndDateChange: (date: Date | null) => void;
 }
 
+const pickerProps = { showDaysOutsideCurrentMonth: true, sx: { flex: 1, minWidth: 0 } };
+
 export function EventStep({
   bingoName,
   startDate,
   endDate,
+  startError,
   minStartDate,
   minEndDate,
   onNameChange,
@@ -44,21 +49,19 @@ export function EventStep({
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
         <DateTimePicker
           label="Start"
-          showDaysOutsideCurrentMonth
+          {...pickerProps}
           minDate={minStartDate}
           value={startDate ? new Date(startDate) : null}
           onChange={onStartDateChange}
-          slotProps={{ textField: { required: true, fullWidth: true } }}
-          sx={{ flex: 1, minWidth: 0 }}
+          slotProps={requiredDateField(startError)}
         />
         <DateTimePicker
           label="End"
-          showDaysOutsideCurrentMonth
+          {...pickerProps}
           minDate={minEndDate}
           value={endDate ? new Date(endDate) : null}
           onChange={onEndDateChange}
-          slotProps={{ textField: { required: true, fullWidth: true } }}
-          sx={{ flex: 1, minWidth: 0 }}
+          slotProps={requiredDateField()}
         />
       </Stack>
     </Stack>

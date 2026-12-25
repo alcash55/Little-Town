@@ -347,8 +347,8 @@ describe("bingoCloneSchema (POST /admin/bingo/clone)", () => {
   const valid = {
     sourceBingoId: "11111111-1111-1111-1111-111111111111",
     name: "Round 2",
-    startDate: "2026-08-01T00:00:00.000Z",
-    endDate: "2026-08-15T00:00:00.000Z",
+    startDate: "2099-08-01T00:00:00.000Z",
+    endDate: "2099-08-15T00:00:00.000Z",
   };
 
   test("accepts a well-formed clone request", () => {
@@ -382,8 +382,8 @@ describe("bingoCloneSchema (POST /admin/bingo/clone)", () => {
   test("rejects an end before the start, naming the rule", () => {
     const result = bingoCloneSchema.safeParse({
       ...valid,
-      startDate: "2026-08-15T18:00:00.000Z",
-      endDate: "2026-08-15T09:00:00.000Z",
+      startDate: "2099-08-15T18:00:00.000Z",
+      endDate: "2099-08-15T09:00:00.000Z",
     });
     expect(result.success).toBe(false);
     if (!result.success) {
@@ -414,8 +414,8 @@ describe("bingoCloneSchema (POST /admin/bingo/clone)", () => {
 
 describe("bingo create and update date order", () => {
   const range = {
-    start: "2026-08-15T18:00:00.000Z",
-    end: "2026-08-15T09:00:00.000Z",
+    start: "2099-08-15T18:00:00.000Z",
+    end: "2099-08-15T09:00:00.000Z",
   };
 
   test("bingoDetailsSchema rejects an end before the start", () => {
@@ -520,5 +520,54 @@ describe("validateBody middleware", () => {
     expect(nextCalled).toBe(false);
     expect(state.statusCode).toBe(400);
     expect(state.body).toEqual({ success: false, error: "RSN is required" });
+  });
+});
+
+describe("a new bingo cannot start in the past", () => {
+  const hour = 60 * 60 * 1000;
+  const at = (offset: number) => new Date(Date.now() + offset).toISOString();
+  const clone = {
+    sourceBingoId: "11111111-1111-1111-1111-111111111111",
+    name: "Round 2",
+  };
+
+  test("bingoCloneSchema rejects a start an hour ago", () => {
+    const result = bingoCloneSchema.safeParse({
+      ...clone,
+      startDate: at(-hour),
+      endDate: at(hour),
+    });
+    expect(result.error?.issues[0]?.message).toBe(
+      "startDate is in the past. Check the year."
+    );
+  });
+
+  test("bingoDetailsSchema rejects a start an hour ago", () => {
+    const result = bingoDetailsSchema.safeParse({
+      name: "Round 2",
+      start: at(-hour),
+      end: at(hour),
+    });
+    expect(result.error?.issues[0]?.message).toBe(
+      "start is in the past. Check the year."
+    );
+  });
+
+  test("both accept a start an hour from now", () => {
+    const [start, end] = [at(hour), at(2 * hour)];
+    expect(
+      bingoCloneSchema.safeParse({ ...clone, startDate: start, endDate: end })
+        .success
+    ).toBe(true);
+    expect(
+      bingoDetailsSchema.safeParse({ name: "Round 2", start, end }).success
+    ).toBe(true);
+  });
+
+  test("bingoUpdateSchema still accepts it, so a running bingo can be edited", () => {
+    expect(
+      bingoUpdateSchema.safeParse({ startDate: at(-hour), endDate: at(hour) })
+        .success
+    ).toBe(true);
   });
 });

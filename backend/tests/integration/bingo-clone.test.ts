@@ -88,8 +88,8 @@ function cloneBody(sourceBingoId: string, name: string) {
   return {
     sourceBingoId,
     name,
-    startDate: "2026-08-01T00:00:00.000Z",
-    endDate: "2026-08-15T00:00:00.000Z",
+    startDate: "2099-08-01T00:00:00.000Z",
+    endDate: "2099-08-15T00:00:00.000Z",
   };
 }
 
@@ -244,8 +244,8 @@ describe.skipIf(!suite)("POST /api/admin/bingo/clone", () => {
         token: signTestToken(admin),
         body: {
           name: "x",
-          startDate: "2026-08-01T00:00:00.000Z",
-          endDate: "2026-08-15T00:00:00.000Z",
+          startDate: "2099-08-01T00:00:00.000Z",
+          endDate: "2099-08-15T00:00:00.000Z",
         },
       }
     );
