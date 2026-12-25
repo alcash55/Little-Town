@@ -33,6 +33,16 @@ export function pendingTileBg(theme: Theme): string {
   return darken(theme.palette.warning.dark, 0.3);
 }
 
+/**
+ * Pending tiles use white text because the darkened amber is sized for it
+ * (~5.2:1). The cream `textPrimary` only reaches ~4.3:1 there, under AA for
+ * 11 px phone labels. White is imperceptibly different from cream, so the
+ * look holds.
+ */
+export function tileTextColor(theme: Theme, state: TileState): string {
+  return state === 'pending' ? theme.palette.common.white : appColors.textPrimary;
+}
+
 interface TileColors {
   border: string;
   hoverBorder: string;

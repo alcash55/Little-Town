@@ -1,6 +1,5 @@
 import type { CSSObject, Theme } from '@mui/material/styles';
-import { appColors } from '../../../layout/Theme';
-import { tileColors, type TileLook } from './bingoTileColors';
+import { tileColors, tileTextColor, type TileLook } from './bingoTileColors';
 
 export function tileCardSx(theme: Theme, look: TileLook): CSSObject {
   const colors = tileColors(theme, look);
@@ -19,7 +18,7 @@ export function tileCardSx(theme: Theme, look: TileLook): CSSObject {
     border: `1px solid ${colors.border}`,
     backgroundColor: colors.fill,
     backgroundImage: colors.texture,
-    color: appColors.textPrimary,
+    color: tileTextColor(theme, look.state),
     boxShadow: colors.boxShadow,
     transition: 'transform .15s ease, box-shadow .15s ease, border-color .15s ease',
     '&:hover': {
