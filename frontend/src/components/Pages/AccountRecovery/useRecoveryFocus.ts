@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type RefObject } from 'react';
+import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react';
 import type { RecoveryState } from './recoveryTypes';
 
 interface RecoveryFocus {
@@ -29,7 +29,9 @@ export function useRecoveryFocus(state: RecoveryState, error: string): RecoveryF
   const recheckRef = useRef<HTMLButtonElement>(null);
   const wantsForm = useRef(false);
 
-  useEffect(() => {
+  // A layout effect, so a press right after the button appears cannot reach
+  // focusFormNext before the previous render's focus step has run.
+  useLayoutEffect(() => {
     if (showForm) {
       if (!wantsForm.current) return;
       wantsForm.current = false;
