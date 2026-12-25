@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { patchTile, type EditingTile, type Tile, type TilePatch } from './boardTiles';
+import {
+  isValidPoints,
+  patchTile,
+  type EditingTile,
+  type Tile,
+  type TilePatch,
+} from './boardTiles';
 
 interface Options {
   board: Tile[];
@@ -19,16 +25,22 @@ export function useTileEditing({ board, commit }: Options): TileEditingState {
 
   const startEditingTile = (index: number): void => {
     const tile = board.at(index);
-    if (tile) setEditingTile({ index, tile: { ...tile } });
+    if (tile) setEditingTile({ index, tile: { ...tile }, points: tile.points });
   };
 
   const updateEditingTile = (fields: TilePatch): void => {
-    if (editingTile) setEditingTile({ ...editingTile, tile: patchTile(editingTile.tile, fields) });
+    if (!editingTile) return;
+    setEditingTile({
+      ...editingTile,
+      tile: patchTile(editingTile.tile, fields),
+      points: fields.points === undefined ? editingTile.points : fields.points,
+    });
   };
 
   const saveEditingTile = (): void => {
-    if (!editingTile) return;
-    commit((previous) => previous.map((t, i) => (i === editingTile.index ? editingTile.tile : t)));
+    if (!editingTile || !isValidPoints(editingTile.points)) return;
+    const saved = { ...editingTile.tile, points: editingTile.points };
+    commit((previous) => previous.map((t, i) => (i === editingTile.index ? saved : t)));
     setEditingTile(null);
   };
 

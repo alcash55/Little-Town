@@ -3,6 +3,7 @@ import {
   buildTile,
   DEFAULT_TILE_TYPE,
   TILE_TYPE_OPTIONS,
+  type PointsInput,
   type Tile,
   type TileTypeOption,
 } from './boardTiles';
@@ -13,8 +14,8 @@ export interface TileFormState {
   setTileType: (option: TileTypeOption) => void;
   tileTask: string;
   setTileTask: (task: string) => void;
-  tilePoints: number | undefined;
-  setTilePoints: (points: number | undefined) => void;
+  tilePoints: PointsInput;
+  setTilePoints: (points: PointsInput) => void;
   tileKillCount: number | undefined;
   setTileKillCount: (count: number | undefined) => void;
   tileExperience: number | undefined;
@@ -31,7 +32,7 @@ export interface TileFormState {
 export function useTileForm(): TileFormState {
   const [tileType, setTileType] = useState<TileTypeOption>(DEFAULT_TILE_TYPE);
   const [tileTask, setTileTask] = useState('');
-  const [tilePoints, setTilePoints] = useState<number | undefined>();
+  const [tilePoints, setTilePoints] = useState<PointsInput>();
   const [tileKillCount, setTileKillCount] = useState<number | undefined>();
   const [tileExperience, setTileExperience] = useState<number | undefined>();
   const [tileDropsAmount, setTileDropsAmount] = useState<number | undefined>();

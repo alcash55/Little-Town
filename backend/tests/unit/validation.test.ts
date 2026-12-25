@@ -146,6 +146,18 @@ describe("boardTileSchema", () => {
     }
   });
 
+  test.each([undefined, null, "", 0, -5, 1.5])(
+    "rejects points of %p and says what is needed",
+    (points) => {
+      const result = boardTilesSchema.safeParse([
+        { type: "Drops", task: "Twisted bow", points },
+      ]);
+      expect(result.error?.issues[0].message).toBe(
+        "Every tile needs points: a whole number of 1 or more"
+      );
+    }
+  );
+
   test("boardTilesSchema validates an array of tiles", () => {
     const result = boardTilesSchema.safeParse([
       { type: "Kill Count", task: "Task 1", points: 1 },

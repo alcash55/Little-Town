@@ -3,9 +3,19 @@ export type Tile =
   | { type: 'Experience'; task: string; points: number; experience: number }
   | { type: 'Drops'; task: string; points: number; dropsAmount: number };
 
+/** What a points field holds: a number, null once cleared, undefined before anyone typed. */
+export type PointsInput = number | null | undefined;
+
+/** The API refuses anything else too (boardTileSchema in backend/src/lib/validation.ts). */
+export function isValidPoints(points: PointsInput): points is number {
+  return Number.isInteger(points) && Number(points) >= 1;
+}
+
 export type EditingTile = {
   index: number;
   tile: Tile;
+  /** Kept outside the tile because the field can be blank while someone types. */
+  points: PointsInput;
 };
 
 export type TileTypeName = Tile['type'];
@@ -22,7 +32,7 @@ export const DEFAULT_TILE_TYPE: TileTypeOption = { name: 'Kill Count', value: 1 
 export interface TileFormValues {
   type: TileTypeName;
   task: string;
-  points: number | undefined;
+  points: PointsInput;
   killCount: number | undefined;
   experience: number | undefined;
   dropsAmount: number | undefined;
@@ -31,7 +41,7 @@ export interface TileFormValues {
 /** Fields an edit can change; the ones that do not apply to the tile's type are ignored. */
 export interface TilePatch {
   task?: string;
-  points?: number;
+  points?: PointsInput;
   killCount?: number;
   experience?: number;
   dropsAmount?: number;
@@ -40,7 +50,7 @@ export interface TilePatch {
 /** Returns the tile the form describes, or null while a required field is missing. */
 export function buildTile(form: TileFormValues): Tile | null {
   const { task, points } = form;
-  if (!task || points === undefined) return null;
+  if (!task || !isValidPoints(points)) return null;
   switch (form.type) {
     case 'Kill Count':
       return form.killCount === undefined
@@ -57,15 +67,15 @@ export function buildTile(form: TileFormValues): Tile | null {
   }
 }
 
+/** Applies an edit to everything but the points, which stay in the editing state. */
 export function patchTile(tile: Tile, fields: TilePatch): Tile {
   const task = fields.task ?? tile.task;
-  const points = fields.points ?? tile.points;
   switch (tile.type) {
     case 'Kill Count':
-      return { ...tile, task, points, killCount: fields.killCount ?? tile.killCount };
+      return { ...tile, task, killCount: fields.killCount ?? tile.killCount };
     case 'Experience':
-      return { ...tile, task, points, experience: fields.experience ?? tile.experience };
+      return { ...tile, task, experience: fields.experience ?? tile.experience };
     case 'Drops':
-      return { ...tile, task, points, dropsAmount: fields.dropsAmount ?? tile.dropsAmount };
+      return { ...tile, task, dropsAmount: fields.dropsAmount ?? tile.dropsAmount };
   }
 }

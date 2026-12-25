@@ -1,7 +1,8 @@
 import type { ReactElement } from 'react';
-import { Stack, TextField } from '@mui/material';
+import { Stack } from '@mui/material';
 import { TASK_FIELDS } from './taskFieldConfig';
 import { TileFormActions } from './TileFormActions';
+import { TilePointsField } from './TilePointsField';
 import { TileTaskAutocomplete } from './TileTaskAutocomplete';
 import { TileTypeSelect } from './TileTypeSelect';
 import { TileValueField } from './TileValueField';
@@ -33,15 +34,11 @@ export function TileFormPanel({ b }: { b: BoardBuilderState }): ReactElement {
         loading={b.loading}
       />
 
-      <TextField
+      <TilePointsField
         id="tile-points"
         label="Tile Points"
-        variant="outlined"
-        type="number"
-        fullWidth
-        required
-        value={b.tilePoints ?? ''}
-        onChange={(e) => b.setTilePoints(Number(e.target.value))}
+        value={b.tilePoints}
+        onChange={b.setTilePoints}
       />
 
       <TileValueField {...b} />

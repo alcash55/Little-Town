@@ -1,12 +1,14 @@
 import type { ReactElement } from 'react';
 import { Stack, TextField } from '@mui/material';
-import type { Tile, TilePatch } from './boardTiles';
+import type { PointsInput, Tile, TilePatch } from './boardTiles';
 import { TASK_FIELDS } from './taskFieldConfig';
+import { TilePointsField } from './TilePointsField';
 import { TileTaskAutocomplete } from './TileTaskAutocomplete';
 import type { AutocompleteData } from './useAutocompleteData';
 
 interface Props {
   tile: Tile;
+  points: PointsInput;
   data: AutocompleteData;
   onChange: (fields: TilePatch) => void;
 }
@@ -46,7 +48,7 @@ function TypeSpecificField({ tile, onChange }: Pick<Props, 'tile' | 'onChange'>)
   }
 }
 
-export function EditTileFields({ tile, data, onChange }: Props): ReactElement {
+export function EditTileFields({ tile, points, data, onChange }: Props): ReactElement {
   const field = TASK_FIELDS[tile.type];
   return (
     <Stack spacing={2} sx={{ pt: 1 }}>
@@ -58,12 +60,11 @@ export function EditTileFields({ tile, data, onChange }: Props): ReactElement {
         options={data[field.source]}
         loading={data.loading}
       />
-      <TextField
+      <TilePointsField
+        id="edit-tile-points"
         label="Points"
-        type="number"
-        fullWidth
-        value={tile.points}
-        onChange={(e) => onChange({ points: Number(e.target.value) })}
+        value={points}
+        onChange={(value) => onChange({ points: value })}
       />
       <TypeSpecificField tile={tile} onChange={onChange} />
     </Stack>
