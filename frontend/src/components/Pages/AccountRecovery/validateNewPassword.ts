@@ -1,8 +1,6 @@
 import type { InvalidField } from './recoveryTypes';
+import { newPasswordProblem } from '../../../utils/passwordPolicy';
 
-const MIN_LENGTH = 12;
-// bcrypt ignores everything past 72 bytes, so longer passwords are rejected.
-const MAX_BYTES = 72;
 
 export interface PasswordProblem {
   field: InvalidField;
@@ -20,11 +18,7 @@ export function validateNewPassword(
       message: 'Passwords must match. Enter the same password in both fields.',
     };
   }
-  if (password.length < MIN_LENGTH) {
-    return { field: 'password', message: 'Use at least 12 characters.' };
-  }
-  if (new TextEncoder().encode(password).length > MAX_BYTES) {
-    return { field: 'password', message: 'This password is too long. Try a shorter password.' };
-  }
+  const message = newPasswordProblem(password);
+  if (message) return { field: 'password', message };
   return null;
 }

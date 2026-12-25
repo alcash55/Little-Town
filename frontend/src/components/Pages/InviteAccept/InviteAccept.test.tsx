@@ -33,7 +33,7 @@ const stub = (accept: Response) =>
   );
 const fill = async () => {
   fireEvent.change(await screen.findByLabelText(/^Username/), { target: { value: 'member' } });
-  fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'password123' } });
+  fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'correct horse battery staple' } });
 };
 
 describe('invite accept, accessibility', () => {
@@ -53,7 +53,7 @@ describe('invite accept, accessibility', () => {
   });
 
   it('ties a short-password rejection to the password field', async () => {
-    stub(json(400, { success: false, error: 'Password must be at least 8 characters' }));
+    stub(json(400, { success: false, error: 'Password must be at least 12 characters' }));
     page();
     await fill();
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
@@ -141,5 +141,30 @@ describe('invite accept, accessibility', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
     const hide = screen.getByRole('button', { name: 'Hide password' });
     expect(hide.hasAttribute('aria-pressed')).toBe(false);
+  });
+});
+
+describe('invite accept, password rules', () => {
+  const typePassword = async (value: string) => {
+    stub(json(200, { success: true }));
+    page();
+    fireEvent.change(await screen.findByLabelText(/^Username/), { target: { value: 'member' } });
+    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value } });
+  };
+  const createButton = () => screen.getByRole('button', { name: 'Create account' });
+
+  it('states the 12 character minimum and keeps Create account off until it is met', async () => {
+    await typePassword('a'.repeat(11));
+    expect(screen.getByText(/At least 12 characters/)).toBeTruthy();
+    expect(createButton().hasAttribute('disabled')).toBe(true);
+    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'a'.repeat(12) } });
+    expect(createButton().hasAttribute('disabled')).toBe(false);
+  });
+
+  it('explains a password over 72 bytes and keeps Create account off', async () => {
+    await typePassword('é'.repeat(37));
+    expect(screen.getByText(/72 bytes/)).toBeTruthy();
+    expect(screen.getByLabelText(/^Password/).getAttribute('aria-invalid')).toBe('true');
+    expect(createButton().hasAttribute('disabled')).toBe(true);
   });
 });

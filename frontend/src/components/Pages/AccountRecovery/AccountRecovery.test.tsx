@@ -334,6 +334,15 @@ describe('account recovery states', () => {
       expect(password.getAttribute('aria-describedby')).toBeTruthy();
       expect(document.activeElement).toBe(password);
     });
+    it('explains a password over 72 bytes and keeps focus on the field', async () => {
+      await openReset();
+      const tooLong = 'é'.repeat(37);
+      type(/^New password/, tooLong);
+      type(/^Confirm new password/, tooLong);
+      submitReset();
+      expect((await screen.findByRole('alert')).textContent).toContain('72 bytes');
+      expect(document.activeElement).toBe(screen.getByLabelText(/^New password/));
+    });
     it('clears the invalid state on the next submit', async () => {
       await openReset();
       type(/^New password/, 'short');

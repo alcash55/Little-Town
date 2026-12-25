@@ -3,6 +3,11 @@ import { IconButton, InputAdornment, TextField } from '@mui/material';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import { describedBy } from '../../../utils/formA11y';
+import {
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_TOO_LONG,
+  passwordTooLong,
+} from '../../../utils/passwordPolicy';
 
 interface InvitePasswordFieldProps {
   value: string;
@@ -17,6 +22,7 @@ export function InvitePasswordField({
   errorId,
 }: InvitePasswordFieldProps): React.JSX.Element {
   const [show, setShow] = useState(false);
+  const tooLong = passwordTooLong(value);
   return (
     <TextField
       id="invite-password"
@@ -28,11 +34,11 @@ export function InvitePasswordField({
       fullWidth
       required
       autoComplete="new-password"
-      helperText="At least 8 characters"
-      error={errorId !== null}
+      helperText={tooLong ? PASSWORD_TOO_LONG : `At least ${PASSWORD_MIN_LENGTH} characters`}
+      error={errorId !== null || tooLong}
       slotProps={{
         htmlInput: {
-          minLength: 8,
+          minLength: PASSWORD_MIN_LENGTH,
           'aria-describedby': describedBy('invite-password-helper-text', errorId),
         },
         input: {

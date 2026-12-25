@@ -4,6 +4,7 @@ import type { InviteSubmission } from './inviteTypes';
 import { InviteIdentityFields } from './InviteIdentityFields';
 import { InvitePasswordField } from './InvitePasswordField';
 import { InviteSubmitButton } from './InviteSubmitButton';
+import { newPasswordProblem } from '../../../utils/passwordPolicy';
 
 const ERROR_ID = 'invite-form-error';
 
@@ -63,7 +64,7 @@ export function InviteForm({
       )}
       <InviteSubmitButton
         submitting={submitting}
-        disabled={username.trim().length < 3 || password.length < 8}
+        disabled={username.trim().length < 3 || newPasswordProblem(password) !== null}
       />
     </Box>
   );

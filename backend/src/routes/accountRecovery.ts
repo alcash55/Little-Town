@@ -3,6 +3,7 @@ import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import { asyncHandler } from "../middleware/errorHandler.js";
 import { clearAuthCookie } from "../lib/session.js";
+import { PASSWORD_MAX_BYTES, PASSWORD_MIN_LENGTH } from "../lib/passwordPolicy.js";
 import {
   configuredRecoveryDelivery,
   consumeRecovery,
@@ -82,7 +83,7 @@ export function createRecoveryRoutes(
           .json({
             success: false,
             error:
-              "Use a valid link and a password of at least 12 characters and at most 72 UTF-8 bytes.",
+              `Use a valid link and a password of at least ${PASSWORD_MIN_LENGTH} characters and at most ${PASSWORD_MAX_BYTES} UTF-8 bytes.`,
           });
       const state = await consumeRecovery(
         parsed.data.token,

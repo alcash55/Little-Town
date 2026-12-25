@@ -78,8 +78,11 @@ no live email is sent by tests or enabled by default.
   original link if needed. Opening/scanning a link does not consume it.
 - Tokens have 256 bits of cryptographic randomness. Only SHA-256 digests
   are stored, appropriate for these high-entropy secrets. Passwords use the
-  existing bcrypt cost 12. New recovery passwords require at least 12
-  characters and at most 72 UTF-8 bytes to avoid bcrypt truncation.
+  existing bcrypt cost 12. Every new password, from invite accept and from
+  recovery, needs at least 12 characters and at most 72 UTF-8 bytes to avoid
+  bcrypt truncation. Both limits live in `backend/src/lib/passwordPolicy.ts`
+  and `frontend/src/utils/passwordPolicy.ts`. Login does not enforce them, so
+  accounts made under the old 8-character rule still sign in.
 - User-row locking serializes issuance and consumption. The password update,
   single use, sibling token invalidation and session-version increment run in
   one database transaction. Any other password-hash update runs the same

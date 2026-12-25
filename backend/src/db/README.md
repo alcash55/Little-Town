@@ -36,7 +36,7 @@ All database operations for user data. Exports:
 - `loginUser` — verify credentials and return a safe user object (no password hash)
 - `findUserById` — look up a user by UUID, used by the auth middleware on every protected request
   (and by impersonation to resolve `X-Impersonate-User-Id`)
-- `hashPassword` — hash a plain text password with bcrypt before storing
+- `hashPassword` — hash a plain text password with bcrypt before storing (callers validate with `newPasswordSchema` from `lib/passwordPolicy.ts` first)
 - `listUsers` — every user as `{ id, label, role }` for the impersonation picker (`GET
 /api/admin/users`); `label` is nickname-or-username, the same display-name fallback the app bar
   uses

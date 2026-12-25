@@ -2,15 +2,10 @@ import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { getDb } from "../db/client.js";
 import { hashPassword } from "../db/users.js";
+import { newPasswordSchema } from "../lib/passwordPolicy.js";
 
 export const recoveryToken = z.string().regex(/^[a-f0-9]{64}$/);
-export const recoveryPassword = z
-  .string()
-  .min(12)
-  .refine(
-    (value) => Buffer.byteLength(value, "utf8") <= 72,
-    "Password must fit within 72 UTF-8 bytes"
-  );
+export const recoveryPassword = newPasswordSchema;
 export const digest = (value: string) =>
   createHash("sha256").update(value).digest("hex");
 export type RecoveryMessage = {

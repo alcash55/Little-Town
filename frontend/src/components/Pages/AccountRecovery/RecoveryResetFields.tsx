@@ -1,4 +1,5 @@
 import { Typography } from '@mui/material';
+import { PASSWORD_MIN_LENGTH } from '../../../utils/passwordPolicy';
 import { RecoveryPasswordField } from './RecoveryPasswordField';
 import { RECOVERY_FIELD_IDS, type InvalidField } from './recoveryTypes';
 import type { RecoveryForm } from './useRecoveryForm';
@@ -19,7 +20,7 @@ export function RecoveryResetFields({
   return (
     <>
       <Typography>
-        Use at least 12 characters. Resetting your password will sign you out on your other devices.
+        Use at least {PASSWORD_MIN_LENGTH} characters. Resetting your password will sign you out on your other devices.
       </Typography>
       <RecoveryPasswordField
         id={RECOVERY_FIELD_IDS.password}

@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction, RequestHandler } from "express";
 import { z, ZodTypeAny } from "zod";
+import { newPasswordSchema } from "./passwordPolicy.js";
 
 /**
  * Validates req.body against a zod schema. Replaces req.body with the parsed
@@ -190,7 +191,7 @@ export const inviteAcceptSchema = z.object({
       /^[a-zA-Z0-9_.-]+$/,
       "Username may only contain letters, numbers, underscores, periods, and hyphens"
     ),
-  password: z.string().min(8, "Password must be at least 8 characters"),
+  password: newPasswordSchema,
   nickname: z.string().min(1).max(50).optional(),
 });
 
