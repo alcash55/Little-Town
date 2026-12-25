@@ -97,3 +97,45 @@ export function buildDraftItems(playerList: BingoPlayer[], teamList: BingoTeam[]
   }
   return { pool, ...map };
 }
+
+/**
+ * Layout after a roster reload. With no unsaved drags the server layout wins.
+ * Otherwise players who
+ * are still registered keep the container they were dragged to, new players
+ * land where the server put them (the pool), removed players drop out.
+ * Captains stay pinned to their team, because the server puts them there
+ * whatever the draft says.
+ */
+export function mergeUnsavedDraft({
+  current,
+  saved,
+  fresh,
+  playerList,
+}: {
+  current: DraftItems;
+  saved: DraftItems;
+  fresh: DraftItems;
+  playerList: BingoPlayer[];
+}): DraftItems {
+  if (draftsEqual(current, saved)) return fresh;
+  const registered = new Set(playerList.map((p) => p.rsn));
+  const captains = new Set(playerList.filter((p) => p.captain_team_id).map((p) => p.rsn));
+  const kept = new Set<string>();
+  const merged: DraftItems = {};
+  for (const [container, freshRsns] of Object.entries(fresh)) {
+    const pinned = freshRsns.filter((rsn) => captains.has(rsn));
+    const dragged = (current[container] ?? []).filter(
+      (rsn) => registered.has(rsn) && !captains.has(rsn),
+    );
+    merged[container] = [...pinned, ...dragged];
+    for (const rsn of merged[container]) kept.add(rsn);
+  }
+  for (const [container, freshRsns] of Object.entries(fresh)) {
+    for (const rsn of freshRsns) {
+      if (kept.has(rsn)) continue;
+      merged[container]?.push(rsn);
+      kept.add(rsn);
+    }
+  }
+  return merged;
+}

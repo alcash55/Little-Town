@@ -4,6 +4,7 @@ import { adminUrl } from './drafterApi';
 import {
   allPlayersAssigned,
   buildDraftItems,
+  mergeUnsavedDraft,
   type BingoPlayer,
   type BingoTeam,
   type DraftItems,
@@ -63,39 +64,68 @@ export interface DraftBoardState {
   loadPlayers: (teamList: BingoTeam[]) => Promise<void>;
 }
 
+type SideAccountMap = Record<string, SideAccount[]>;
+
+/**
+ * The server layout, plus a ref to it that loadPlayers can read without
+ * closing over state (it must stay a stable callback). The ref is written in
+ * the setter, never during render.
+ */
+function useDraftLayout() {
+  const [draftItems, setDraftItems] = useState<DraftItems>({ pool: [] });
+  const [savedDraftItems, setItems] = useState<DraftItems>({ pool: [] });
+  const savedDraftRef = useRef<DraftItems>(savedDraftItems);
+  const setSavedDraftItems = useCallback((items: DraftItems) => {
+    savedDraftRef.current = items;
+    setItems(items);
+  }, []);
+  // A reload (player added, removed, or made captain) must not throw away drags
+  // the admin has not submitted yet. `saved` is read before the ref moves,
+  // because the updater below runs after it.
+  const applyServerLayout = useCallback(
+    (fresh: DraftItems, playerList: BingoPlayer[]) => {
+      const saved = savedDraftRef.current;
+      setDraftItems((current) => mergeUnsavedDraft({ current, saved, fresh, playerList }));
+      setSavedDraftItems(fresh);
+    },
+    [setSavedDraftItems],
+  );
+  return { draftItems, setDraftItems, savedDraftItems, setSavedDraftItems, applyServerLayout };
+}
+
 export function useDraftBoard(): DraftBoardState {
   const [activeTab, setActiveTab] = useState(1);
   const defaultTabResolved = useRef(false);
   const [players, setPlayers] = useState<BingoPlayer[]>([]);
   const [loadingPlayers, setLoadingPlayers] = useState(false);
-  const [sideAccountsByPlayerId, setSideAccountsByPlayerId] = useState<
-    Record<string, SideAccount[]>
-  >({});
-  const [draftItems, setDraftItems] = useState<DraftItems>({ pool: [] });
-  const [savedDraftItems, setSavedDraftItems] = useState<DraftItems>({ pool: [] });
+  const [sideAccountsByPlayerId, setSideAccountsByPlayerId] = useState<SideAccountMap>({});
+  const { draftItems, setDraftItems, savedDraftItems, setSavedDraftItems, applyServerLayout } =
+    useDraftLayout();
   const [teamsEverSubmitted, setTeamsEverSubmitted] = useState(false);
 
-  const loadPlayers = useCallback(async (teamList: BingoTeam[]): Promise<void> => {
-    setLoadingPlayers(true);
-    const outcome = await fetchPlayers();
-    if (outcome.kind === 'failed') {
-      console.error('Failed to load players', { error: outcome.error });
+  const loadPlayers = useCallback(
+    async (teamList: BingoTeam[]): Promise<void> => {
+      setLoadingPlayers(true);
+      const outcome = await fetchPlayers();
+      if (outcome.kind === 'failed') {
+        console.error('Failed to load players', { error: outcome.error });
+        setLoadingPlayers(false);
+        return;
+      }
+      const { players: playerList, sideMap } = outcome;
+      setPlayers(playerList);
+      setSideAccountsByPlayerId(sideMap);
+      if (!defaultTabResolved.current) {
+        setActiveTab(playerList.length > 0 ? 0 : 1);
+        defaultTabResolved.current = true;
+      }
+      const draft = buildDraftItems(playerList, teamList);
+      applyServerLayout(draft, playerList);
+      if (allPlayersAssigned(playerList)) setTeamsEverSubmitted(true);
       setLoadingPlayers(false);
-      return;
-    }
-    const { players: playerList, sideMap } = outcome;
-    setPlayers(playerList);
-    setSideAccountsByPlayerId(sideMap);
-    if (!defaultTabResolved.current) {
-      setActiveTab(playerList.length > 0 ? 0 : 1);
-      defaultTabResolved.current = true;
-    }
-    const draft = buildDraftItems(playerList, teamList);
-    setDraftItems(draft);
-    setSavedDraftItems(draft);
-    if (allPlayersAssigned(playerList)) setTeamsEverSubmitted(true);
-    setLoadingPlayers(false);
-  }, []);
+    },
+    [applyServerLayout],
+  );
 
   return {
     activeTab,

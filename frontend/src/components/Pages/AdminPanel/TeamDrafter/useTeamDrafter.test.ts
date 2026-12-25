@@ -359,6 +359,33 @@ describe('useTeamDrafter — unsaved draft layout', () => {
   });
   const roster = [player('p-a', 'Alpha'), player('p-b', 'Bravo'), player('p-c', 'Charlie')];
 
+  it('keeps unsaved drags when another player is removed and the roster reloads', async () => {
+    let players = roster;
+    installRouter([
+      (url, options) => {
+        const method = options?.method ?? 'GET';
+        if (method === 'GET' && url.includes('/bingo/players')) {
+          return jsonResponse(200, { data: players });
+        }
+        if (method === 'DELETE' && url.includes('/bingo/players/Charlie')) {
+          players = roster.slice(0, 2);
+          return jsonResponse(200, { data: {} });
+        }
+        return null;
+      },
+    ]);
+    const { result } = renderHook(() => useTeamDrafter());
+    await waitFor(() => expect(result.current.draftItems['pool']).toHaveLength(3));
+
+    act(() => result.current.setDraftItems({ pool: ['Bravo', 'Charlie'], 'team-1': ['Alpha'] }));
+    await act(async () => {
+      await result.current.removePlayer('Charlie');
+    });
+
+    expect(result.current.draftItems).toEqual({ pool: ['Bravo'], 'team-1': ['Alpha'] });
+    expect(result.current.draftIsDirty).toBe(true);
+  });
+
   it('shows an error when Reset Teams fails', async () => {
     installRouter([
       (url, options) =>
