@@ -73,7 +73,9 @@ async function downloadOne(
   const ext = originalExt === '' ? '.png' : originalExt;
   const destPath = path.join(OUT_DIR, `${entity.slug}${ext}`);
 
-  if (skipExisting && existsSync(destPath)) {
+  // Large art is committed as WebP, so a .webp sibling counts as already on disk.
+  const webpPath = destPath.replace(/\.png$/, '.webp');
+  if (skipExisting && (existsSync(destPath) || existsSync(webpPath))) {
     return { slug: entity.slug, status: 'skipped', detail: 'already on disk' };
   }
 
