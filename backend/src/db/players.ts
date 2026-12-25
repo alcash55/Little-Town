@@ -242,7 +242,8 @@ export async function updatePlayerTeam(
 /**
  * Set or clear a player's team captain role. Only one captain per team per bingo.
  * Delegates to the set_team_captain RPC, which atomically clears the team's
- * existing captain and sets the new one (avoiding the clear-then-set race).
+ * existing captain, sets the new one and moves them onto that team (avoiding
+ * the clear-then-set race).
  */
 export async function updatePlayerCaptain(
   bingoId: string,
@@ -310,14 +311,17 @@ export async function updatePlayerRsn(
 }
 
 /**
- * Reset all player team assignments for a bingo (set team_id = NULL).
+ * Take every player off their team, except captains. A captain belongs to the
+ * team they captain, so clearing only team_id would leave the board showing
+ * them on a team that scores nothing for them.
  */
 export async function resetPlayerTeams(bingoId: string): Promise<void> {
   const db = getDb();
   const { error } = await db
     .from("bingo_players")
     .update({ team_id: null })
-    .eq("bingo_id", bingoId);
+    .eq("bingo_id", bingoId)
+    .is("captain_team_id", null);
 
   if (error) throw new Error(`Failed to reset teams: ${error.message}`);
 }
