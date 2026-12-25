@@ -34,6 +34,31 @@ export interface PlayerSnapshot {
 // -------------------------------------------------------
 
 /**
+ * An account cannot be one player's main and another's side account in the same
+ * bingo. Database triggers enforce that and name the other account in `details`.
+ */
+function accountLinkConflict(
+  error: { message: string; details?: string | null },
+  rsn: string
+): AppError | null {
+  if (error.message.includes("SIDE_ACCOUNT_IS_A_MAIN")) {
+    return new AppError(
+      `"${error.details || rsn}" is another player's main account in this bingo, so it cannot be linked as a side account`,
+      409,
+      "SIDE_ACCOUNT_IS_A_MAIN"
+    );
+  }
+  if (error.message.includes("MAIN_IS_A_SIDE_ACCOUNT")) {
+    return new AppError(
+      `"${rsn}" is already linked as a side account of ${error.details || "another player"} in this bingo. An admin has to remove that link before it can join as its own player`,
+      409,
+      "MAIN_IS_A_SIDE_ACCOUNT"
+    );
+  }
+  return null;
+}
+
+/**
  * Register a player to a bingo. Returns the existing row if already registered.
  */
 export async function registerBingoPlayer(
@@ -61,7 +86,7 @@ export async function registerBingoPlayer(
     );
 
   if (insertError)
-    throw new Error(
+    throw accountLinkConflict(insertError, rsn) ?? new Error(
       `Failed to register player "${rsn}": ${insertError.message}`
     );
 
@@ -669,7 +694,7 @@ export async function addSideAccount(
     );
 
   if (insertError)
-    throw new Error(
+    throw accountLinkConflict(insertError, rsn) ?? new Error(
       `Failed to add side account "${rsn}": ${insertError.message}`
     );
 

@@ -330,6 +330,27 @@ Admins see the reason as `bingo.startWait` and `bingo.missingBaselines` on
 `GET /api/admin/bingo/details` and `/bingo/latest`. Apply migration
 `20261225000100_bingo_start_wait.sql` before the backend rollout.
 
+### Side account links
+
+An account cannot be one player's main and another player's side account in the
+same bingo, because its gains would count for both. Database triggers refuse the
+side account link, and refuse registering or renaming a main onto a name someone
+already linked. The API answers 409 and names the other account. Apply migration
+`20261225000200_account_link_conflict.sql` before the backend rollout.
+
+Links made before the migration stay as they are. Count them with:
+
+```sql
+SELECT count(*)
+FROM bingo_player_side_accounts s
+JOIN bingo_players owner ON owner.id = s.player_id
+JOIN bingo_players main
+  ON main.bingo_id = owner.bingo_id
+ AND main.id <> owner.id
+ AND lower(btrim(regexp_replace(main.rsn::text, '[-_\s\u00A0]+', ' ', 'g')))
+   = lower(btrim(regexp_replace(s.rsn, '[-_\s\u00A0]+', ' ', 'g')));
+```
+
 ### Last score refresh
 
 When a bingo ends, by its end date, "End early", or a status edit, a database

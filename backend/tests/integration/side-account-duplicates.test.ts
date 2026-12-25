@@ -79,6 +79,23 @@ describe.skipIf(!stack.reachable)("duplicate side accounts", () => {
     expect(await findDuplicateSideAccountReason(playerId, sideRsn)).toBeNull();
   });
 
+  test("another player's main account cannot be linked, in any spelling", async () => {
+    const otherMain = `Other ${uniqueSuffix()}`;
+    await registerBingoPlayer(bingo.id, otherMain);
+    await expect(
+      addSideAccount(playerId, otherMain.toLowerCase().replace(/ /g, "_"))
+    ).rejects.toMatchObject({ statusCode: 409 });
+  });
+
+  test("linking and registering the same name at once lets only one through", async () => {
+    const name = `Race ${uniqueSuffix()}`;
+    const results = await Promise.allSettled([
+      addSideAccount(playerId, name),
+      registerBingoPlayer(bingo.id, name),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+  });
+
   test("a new name is accepted", async () => {
     expect(
       await findDuplicateSideAccountReason(playerId, `Fresh ${uniqueSuffix()}`)
