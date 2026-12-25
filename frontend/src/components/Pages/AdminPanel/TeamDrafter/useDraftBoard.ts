@@ -31,6 +31,8 @@ type PlayersOutcome = LoadedPlayers | { kind: 'failed'; error: unknown };
 export async function fetchPlayers(): Promise<PlayersOutcome> {
   try {
     const res = await fetchWithAuth(adminUrl('/bingo/players'));
+    // The backend answers 404 here only when no bingo exists, so nobody is registered.
+    if (res.status === 404) return { kind: 'loaded', players: [], sideMap: {} };
     if (!res.ok) throw new Error(`Failed to load players: ${res.statusText}`);
     const json: PlayersBody = await res.json();
     const rows = json.data ?? [];

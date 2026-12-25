@@ -35,6 +35,8 @@ export interface FakeServer {
   posted: Assignment[];
   failPlayersGet: boolean;
   failTeamsGet: boolean;
+  /** Answers the way the backend does before anyone has created a bingo. */
+  noBingo: boolean;
   /** RSNs the next draft POSTs report as failed. */
   draftFailures: string[];
   setTeam: (rsn: string, team: string | null) => void;
@@ -94,12 +96,14 @@ const handlers: Handler[] = [
   (server, { method, url }) => {
     if (method !== 'GET' || !url.includes('/bingo/details')) return null;
     if (server.failTeamsGet) return json(500, { error: 'down' });
+    if (server.noBingo) return json(200, { success: true, data: null });
     const teamObjects = server.teams.map((id, sortOrder) => ({ id, name: id, sortOrder }));
     return json(200, { data: { id: 'b1', teamObjects } });
   },
   (server, { method, url }) => {
     if (method !== 'GET' || !url.includes('/bingo/players')) return null;
     if (server.failPlayersGet) return json(500, { error: 'down' });
+    if (server.noBingo) return json(404, { success: false, error: 'No bingo found' });
     return json(200, { data: playersBody(server.players) });
   },
   (server, { method, url }) => {
@@ -127,6 +131,7 @@ export function installServer(initial: { teams: string[]; players: ServerPlayer[
     posted: [],
     failPlayersGet: false,
     failTeamsGet: false,
+    noBingo: false,
     draftFailures: [],
     setTeam: (rsn, team) => {
       server.players = server.players.map((p) => (p.rsn === rsn ? { ...p, team } : p));

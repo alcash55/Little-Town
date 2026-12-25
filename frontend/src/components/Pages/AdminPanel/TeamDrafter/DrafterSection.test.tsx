@@ -70,6 +70,18 @@ describe('drafter tab after a failed reload', () => {
   });
 });
 
+describe('drafter tab before any bingo exists', () => {
+  it('says there is no bingo yet, with no error and nothing to retry', async () => {
+    const server = installServer({ teams: [], players: [] });
+    server.noBingo = true;
+    render(<Harness />);
+
+    expect(await screen.findByText(/No bingo yet/)).toBeTruthy();
+    expect(screen.queryByText(/could not refresh the roster/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+});
+
 describe('while a submit is saving', () => {
   it('disables Reset Teams until the save finishes', async () => {
     const server = await open();

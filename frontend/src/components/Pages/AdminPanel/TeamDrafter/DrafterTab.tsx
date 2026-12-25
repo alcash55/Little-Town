@@ -17,6 +17,7 @@ export type DrafterTabProps = DrafterBoardProps &
   ResultProps & {
     poolIsEmpty: boolean;
     loadingBingo: boolean;
+    hasBingo: boolean;
     bingoError: string | null;
   };
 
@@ -67,7 +68,9 @@ function NoTeams(props: DrafterTabProps): ReactElement {
   }
   return (
     <Alert severity="info">
-      No teams found for the active bingo. Set up teams in Bingo Details first.
+      {props.hasBingo
+        ? 'No teams found for the active bingo. Set up teams in Bingo Details first.'
+        : 'No bingo yet to draft teams for. Create one in Bingo Details, then come back.'}
     </Alert>
   );
 }
