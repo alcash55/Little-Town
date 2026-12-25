@@ -737,6 +737,13 @@ router.post(
         .status(404)
         .json({ success: false, error: "No active bingo found" });
 
+    if (teamId && (await findTeamOutsideBingo(bingo.id, [teamId]))) {
+      return res.status(400).json({
+        success: false,
+        error: "teamId must be a team in this bingo",
+      });
+    }
+
     // Register the player
     const player = await registerBingoPlayer(
       bingo.id,

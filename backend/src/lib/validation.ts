@@ -114,7 +114,7 @@ export const captainAssignmentSchema = z.object({
 
 export const playerRegistrationSchema = z.object({
   rsn: z.string().min(1, "RSN is required"),
-  teamId: z.string().optional(),
+  teamId: z.guid(teamIdMessage).optional(),
 });
 
 // -------------------------------------------------------

@@ -205,12 +205,23 @@ describe("playerRegistrationSchema", () => {
     expect(result.success).toBe(true);
   });
 
-  test("accepts rsn plus teamId", () => {
+  test("accepts rsn plus a UUID teamId", () => {
+    const result = playerRegistrationSchema.safeParse({
+      rsn: "Zezima",
+      teamId: "6f1c3a52-84de-4c0e-9a57-0d5a1a1b2c3d",
+    });
+    expect(result.success).toBe(true);
+  });
+
+  test("rejects a teamId that is not a UUID", () => {
     const result = playerRegistrationSchema.safeParse({
       rsn: "Zezima",
       teamId: "team-1",
     });
-    expect(result.success).toBe(true);
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0]?.message).toBe("teamId must be a valid UUID");
+    }
   });
 });
 
