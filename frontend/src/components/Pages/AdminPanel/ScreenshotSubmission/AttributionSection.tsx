@@ -26,7 +26,7 @@ export function AttributionSection({ state }: AttributionSectionProps): ReactEle
       )}
       {unattributed.length > 0 && (
         <>
-          <Typography variant="h3" sx={{ fontSize: 18, width: '100%', mt: 2 }}>
+          <Typography variant="h3" component="h2" sx={{ fontSize: 18, width: '100%', mt: 2 }}>
             Needs Player Attribution
           </Typography>
           <Typography variant="body2" sx={{ color: textSecondary, width: '100%' }}>

@@ -96,7 +96,7 @@ export function MaintenanceJobCard({
   return (
     <Card sx={{ width: '100%', maxWidth: 420, display: 'flex', flexDirection: 'column' }}>
       <CardContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, flexGrow: 1 }}>
-        <Typography variant="h3" sx={{ fontSize: 18, color: textPrimary }}>
+        <Typography variant="h3" component="h2" sx={{ fontSize: 18, color: textPrimary }}>
           {job.name}
         </Typography>
         <Typography variant="body2" sx={{ color: textSecondary }}>

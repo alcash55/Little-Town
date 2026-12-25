@@ -22,7 +22,7 @@ function InviteListHeader({
 }: Pick<Props, 'loading' | 'onRefresh'>): ReactElement {
   return (
     <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
-      <Typography variant="h3" sx={{ fontSize: 18, color: appColors.textPrimary }}>
+      <Typography variant="h3" component="h2" sx={{ fontSize: 18, color: appColors.textPrimary }}>
         Invites
       </Typography>
       <Tooltip title="Refresh">

@@ -20,7 +20,7 @@ export function OverviewSection({
       <CardHeader
         avatar={<Box sx={{ color: appColors.accent, display: 'flex' }}>{icon}</Box>}
         title={
-          <Typography variant="h3" sx={{ fontSize: 18 }}>
+          <Typography variant="h3" component="h2" sx={{ fontSize: 18 }}>
             {title}
           </Typography>
         }

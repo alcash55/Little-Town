@@ -22,7 +22,7 @@ const TeamStep = ({ profile, onNavigateAway }: Props): React.JSX.Element => {
 
   return (
     <Stack spacing={2} sx={{ alignItems: 'center', textAlign: 'center', py: 2 }}>
-      <Typography variant="h6" sx={{ color: appColors.textPrimary }}>
+      <Typography variant="h6" component="h3" sx={{ color: appColors.textPrimary }}>
         Your team
       </Typography>
 
