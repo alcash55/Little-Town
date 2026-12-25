@@ -1,40 +1,47 @@
 import { useCallback, useRef, useState, type Dispatch, type SetStateAction } from 'react';
-import type { DragStartEvent, UniqueIdentifier } from '@dnd-kit/core';
-import { cloneItems } from './dragHelpers';
+import type { UniqueIdentifier } from '@dnd-kit/core';
+import { containerOf, returnToOrigin, type DragOrigin } from './dragHelpers';
 import type { DraftItems } from './drafterTypes';
 
 export interface DragSnapshot {
   activeId: UniqueIdentifier | null;
-  onDragStart: (event: DragStartEvent) => void;
+  /** Takes the part of a dnd-kit drag-start event it needs. */
+  onDragStart: (event: { active: { id: UniqueIdentifier } }) => void;
   onDragCancel: () => void;
   /** Forget the snapshot once a drag ends normally. */
   clear: () => void;
 }
 
-/** Remembers the layout at drag start so a cancelled drag can restore it. */
+/** Remembers where the dragged player started so a cancelled drag can put them back. */
 export function useDragSnapshot(
   draftItems: DraftItems,
   setDraftItems: Dispatch<SetStateAction<DraftItems>>,
 ): DragSnapshot {
-  const snapshot = useRef<DraftItems | null>(null);
+  // Only the dragged player is restored. Restoring a copy of the whole layout
+  // would also undo a roster reload that landed while the drag was in flight.
+  const origin = useRef<DragOrigin | null>(null);
   const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
 
   const onDragStart = useCallback(
-    ({ active }: DragStartEvent) => {
+    ({ active }: { active: { id: UniqueIdentifier } }) => {
       if (String(active.id) in draftItems) return;
-      snapshot.current = cloneItems(draftItems);
+      const container = containerOf(draftItems, active.id);
+      if (!container) return;
+      const index = draftItems[container]?.indexOf(String(active.id)) ?? 0;
+      origin.current = { rsn: String(active.id), container, index };
       setActiveId(active.id);
     },
     [draftItems],
   );
 
   const clear = useCallback(() => {
-    snapshot.current = null;
+    origin.current = null;
     setActiveId(null);
   }, []);
 
   const onDragCancel = useCallback(() => {
-    if (snapshot.current) setDraftItems(snapshot.current);
+    const start = origin.current;
+    if (start) setDraftItems((items) => returnToOrigin(items, start));
     clear();
   }, [setDraftItems, clear]);
 
