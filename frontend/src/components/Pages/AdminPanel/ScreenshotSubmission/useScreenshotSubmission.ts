@@ -59,6 +59,7 @@ export function useScreenshotSubmission(): ScreenshotSubmissionState {
   const actions = useReviewActions({
     selections: { ...selections, clearSelections },
     setPending: queue.setPending,
+    refreshQueues: refresh,
   });
   useScreenshotPolling({
     fetchPending,
@@ -68,7 +69,6 @@ export function useScreenshotSubmission(): ScreenshotSubmissionState {
     isRefreshing,
   });
   const attribution = useAttribution(worklist.setUnattributed);
-  const tiles = useTileOptions(teamsAndBoard.board);
 
   return {
     pending: queue.pending,
@@ -82,7 +82,7 @@ export function useScreenshotSubmission(): ScreenshotSubmissionState {
     teamsBoardError: teamsAndBoard.teamsBoardError,
     dismissTeamsBoardError: teamsAndBoard.dismissTeamsBoardError,
     players,
-    ...tiles,
+    ...useTileOptions(teamsAndBoard.board),
     loading,
     refreshing,
     refresh,

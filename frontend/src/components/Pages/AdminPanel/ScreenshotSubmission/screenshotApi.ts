@@ -159,20 +159,30 @@ interface ReviewRequest {
   body: SubmissionBody;
 }
 
-/** Resolves to an error message, or null on success. */
+export interface ReviewFailure {
+  message: string;
+  /**
+   * The server answered 409: the submission already left pending, so another
+   * admin (or an earlier click) got there first.
+   */
+  alreadyReviewed: boolean;
+}
+
+/** Resolves to the failure, or null on success. */
 export async function requestReview({
   submissionId,
   action,
   body,
-}: ReviewRequest): Promise<string | null> {
+}: ReviewRequest): Promise<ReviewFailure | null> {
   try {
     const res = await fetchWithAuth(adminUrl(`/bingo/screenshots/${submissionId}/${action}`), {
       method: 'POST',
       body: JSON.stringify(body),
     });
-    return res.ok ? null : await failureMessage(res);
+    if (res.ok) return null;
+    return { message: await failureMessage(res), alreadyReviewed: res.status === 409 };
   } catch (error) {
-    return messageOf(error, `Failed to ${action} screenshot.`);
+    return { message: messageOf(error, `Failed to ${action} screenshot.`), alreadyReviewed: false };
   }
 }
 

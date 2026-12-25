@@ -6,6 +6,7 @@ import { AllCaughtUp } from './AllCaughtUp';
 import { AttributionSection } from './AttributionSection';
 import { PendingGrid } from './PendingGrid';
 import { PendingToolbar } from './PendingToolbar';
+import { QueueAlerts } from './QueueAlerts';
 import { ScreenshotNotices } from './ScreenshotNotices';
 import { useScreenshotSubmission } from './useScreenshotSubmission';
 
@@ -52,11 +53,12 @@ function ScreenshotSubmission(): ReactElement {
         refreshing={state.refreshing}
         onRefresh={() => void refresh()}
       />
-      {state.teamsBoardError && (
-        <Alert severity="warning" sx={{ width: '100%' }} onClose={state.dismissTeamsBoardError}>
-          {state.teamsBoardError}
-        </Alert>
-      )}
+      <QueueAlerts
+        teamsBoardError={state.teamsBoardError}
+        dismissTeamsBoardError={state.dismissTeamsBoardError}
+        reviewConflict={state.reviewConflict}
+        dismissReviewConflict={state.dismissReviewConflict}
+      />
       {state.pending.length === 0 ? <AllCaughtUp /> : <PendingGrid state={state} />}
       <AttributionSection state={state} />
     </PageLayout>

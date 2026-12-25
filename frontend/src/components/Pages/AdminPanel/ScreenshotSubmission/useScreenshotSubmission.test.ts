@@ -295,6 +295,70 @@ describe('useScreenshotSubmission — approve requires player (TEAM-BRIEF.md Spr
   });
 });
 
+describe('useScreenshotSubmission — another admin reviewed it first (409)', () => {
+  const pendingRow = {
+    id: 'sub-1',
+    imageUrl: null,
+    submittedBy: 'Discord',
+    submittedAt: '2026-07-08T00:00:00.000Z',
+  };
+
+  // The server answers 409 once a submission has left pending. The review
+  // screen must say so and re-read the queue, or the admin keeps a card that
+  // can never be reviewed and sees a raw uuid in the error.
+  it.each(['approve', 'deny'] as const)(
+    '%s on an already-reviewed submission shows a clear notice and refreshes the queue',
+    async (action) => {
+      let pendingCalls = 0;
+      installRouter({
+        '/bingo/screenshots/pending': () => {
+          pendingCalls += 1;
+          return jsonResponse(200, { data: pendingCalls === 1 ? [pendingRow] : [] });
+        },
+        [`/bingo/screenshots/sub-1/${action}`]: jsonResponse(409, {
+          success: false,
+          error: 'Submission sub-1 is no longer pending, so it cannot be reviewed again',
+          code: 'SUBMISSION_NOT_PENDING',
+        }),
+      });
+
+      const { result } = renderHook(() => useScreenshotSubmission());
+      await vi.waitFor(() => expect(result.current.pending.length).toBe(1));
+
+      act(() => result.current.setTileForSubmission('sub-1', 'tile-1'));
+      act(() => result.current.setTeamForSubmission('sub-1', 'team-1'));
+      act(() => result.current.setPlayerForSubmission('sub-1', 'player-1'));
+      await act(async () => {
+        await result.current[action]('sub-1');
+      });
+
+      expect(result.current.pending).toEqual([]);
+      expect(result.current.reviewConflict).toMatch(/already reviewed/i);
+      expect(result.current.reviewConflict).not.toContain('sub-1');
+
+      act(() => result.current.dismissReviewConflict());
+      expect(result.current.reviewConflict).toBeNull();
+    },
+  );
+
+  it('a non-409 failure keeps the card and shows the server message on it', async () => {
+    installRouter({
+      '/bingo/screenshots/pending': jsonResponse(200, { data: [pendingRow] }),
+      '/bingo/screenshots/sub-1/deny': jsonResponse(500, { success: false, error: 'boom' }),
+    });
+
+    const { result } = renderHook(() => useScreenshotSubmission());
+    await vi.waitFor(() => expect(result.current.pending.length).toBe(1));
+    await act(async () => {
+      await result.current.deny('sub-1');
+    });
+
+    expect(result.current.pending.length).toBe(1);
+    expect(result.current.reviewError['sub-1']).toBe('boom');
+    expect(result.current.reviewConflict).toBeNull();
+  });
+});
+
 // TEAM-BRIEF.md Sprint 15, Track A item 3 (frozen contract) / Track B item
 // 2: this page now resolves its bingo (and team picker) via /bingo/latest
 // instead of /bingo/details, so review keeps working — and the "ended"
