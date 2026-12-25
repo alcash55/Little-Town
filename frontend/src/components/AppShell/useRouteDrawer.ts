@@ -14,17 +14,31 @@ interface RouteDrawer {
   content: RefObject<HTMLElement | null>;
 }
 
-const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], dialog[open]';
+// MUI menus and popovers carry no dialog role, so they are matched by class.
+// Autocomplete's listbox lives in a Popper, but focus stays in its input inside
+// whatever overlay hosts it.
+const OVERLAY_SELECTOR = [
+  '[role="dialog"]',
+  '[role="alertdialog"]',
+  'dialog[open]',
+  '.MuiModal-root',
+  '.MuiPopover-root',
+  '.MuiMenu-root',
+  '.MuiPopper-root',
+].join(', ');
 
 /**
  * Focus belongs to the new page only when nothing else claimed it. The element
  * that held focus when navigation started counts as unclaimed even if it is
  * still in the DOM (a page that stays mounted across the change), while an
- * element the new page focused itself, or one inside an open dialog, is kept.
+ * element the new page focused itself, or one inside an open dialog, menu or
+ * popover, is kept. A route change can land while one of those is open, for
+ * example when a lazy page finishes loading or the user goes Back, and moving
+ * focus then discards what they were typing.
  */
 function focusIsUnclaimed(active: Element | null, departed: Element | null): boolean {
   if (!active || active === document.body) return true;
-  if (active.closest(DIALOG_SELECTOR)) return false;
+  if (active.closest(OVERLAY_SELECTOR)) return false;
   return active === departed;
 }
 
