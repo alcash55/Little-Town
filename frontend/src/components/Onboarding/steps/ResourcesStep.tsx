@@ -28,7 +28,6 @@ const ResourcesStep = ({ onNavigateAway }: Props): React.JSX.Element => {
         }}
         sx={{
           bgcolor: appColors.accent,
-          color: appColors.textPrimary,
           '&:hover': { bgcolor: appColors.accent, opacity: 0.85 },
         }}
       >

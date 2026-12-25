@@ -36,7 +36,7 @@ export function WizardActions({
           // relying on MUI's disabled class landing in sync.
           sx={{
             bgcolor: nextDisabled ? appColors.subtleBorder : appColors.accent,
-            color: nextDisabled ? appColors.mutedText : appColors.textPrimary,
+            color: nextDisabled ? appColors.mutedText : appColors.onAccent,
             '&:hover': {
               bgcolor: nextDisabled ? appColors.subtleBorder : appColors.accent,
               opacity: nextDisabled ? 1 : 0.85,
