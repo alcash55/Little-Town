@@ -7,7 +7,8 @@ interface Props {
   startDate: string;
   endDate: string;
   minStartDate: Date;
-  minEndDate: Date;
+  minEndDateTime: Date;
+  endError?: string;
   onNameChange: (name: string) => void;
   onStartDateChange: (date: Date | null) => void;
   onEndDateChange: (date: Date | null) => void;
@@ -18,7 +19,8 @@ export function CloneBingoFields({
   startDate,
   endDate,
   minStartDate,
-  minEndDate,
+  minEndDateTime,
+  endError,
   onNameChange,
   onStartDateChange,
   onEndDateChange,
@@ -46,10 +48,17 @@ export function CloneBingoFields({
         label="End"
         views={['day', 'month', 'hours']}
         showDaysOutsideCurrentMonth
-        minDate={minEndDate}
+        minDateTime={minEndDateTime}
         value={endDate ? new Date(endDate) : null}
         onChange={onEndDateChange}
-        slotProps={{ textField: { required: true, error: false, fullWidth: true } }}
+        slotProps={{
+          textField: {
+            required: true,
+            error: Boolean(endError),
+            helperText: endError,
+            fullWidth: true,
+          },
+        }}
       />
     </Stack>
   );

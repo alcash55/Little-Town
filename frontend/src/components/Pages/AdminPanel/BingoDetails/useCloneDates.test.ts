@@ -18,3 +18,43 @@ describe('useCloneDates — half-typed dates', () => {
     expect(result.current.endDate).toBe('');
   });
 });
+
+describe('useCloneDates — end must come after start', () => {
+  const start = new Date('2027-01-05T10:00:00Z');
+
+  it('is invalid when the end is earlier on the same day, or equal to the start', () => {
+    const { result } = renderHook(() => useCloneDates());
+    act(() => result.current.handleStartDateChange(start));
+    act(() => result.current.handleEndDateChange(new Date('2027-01-05T09:00:00Z')));
+    expect(result.current.isRangeValid).toBe(false);
+    expect(result.current.endError).toBe('End must be after the start.');
+
+    act(() => result.current.handleEndDateChange(start));
+    expect(result.current.isRangeValid).toBe(false);
+
+    act(() => result.current.handleEndDateChange(new Date('2027-01-05T11:00:00Z')));
+    expect(result.current.isRangeValid).toBe(true);
+    expect(result.current.endError).toBeUndefined();
+  });
+
+  it('has no range to judge until both dates are set', () => {
+    const { result } = renderHook(() => useCloneDates());
+    expect(result.current.isRangeValid).toBe(false);
+    act(() => result.current.handleStartDateChange(start));
+    expect(result.current.isRangeValid).toBe(false);
+  });
+
+  it('stops the end picker at the chosen start time, not only the start day', () => {
+    const { result } = renderHook(() => useCloneDates());
+    act(() => result.current.handleStartDateChange(start));
+    expect(result.current.minEndDateTime).toEqual(start);
+  });
+
+  it('clears an end that the new start leaves equal to or before it', () => {
+    const { result } = renderHook(() => useCloneDates());
+    act(() => result.current.handleStartDateChange(start));
+    act(() => result.current.handleEndDateChange(new Date('2027-01-05T12:00:00Z')));
+    act(() => result.current.handleStartDateChange(new Date('2027-01-05T12:00:00Z')));
+    expect(result.current.endDate).toBe('');
+  });
+});

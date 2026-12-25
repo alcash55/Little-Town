@@ -32,7 +32,7 @@ export function CloneBingoForm({
   const [name, setName] = useState(`${sourceBingoName} (Copy)`);
   const dates = useCloneDates();
   const { startDate, endDate } = dates;
-  const isValid = name.trim() !== '' && startDate !== '' && endDate !== '';
+  const isValid = name.trim() !== '' && dates.isRangeValid;
 
   return (
     <>
@@ -51,7 +51,8 @@ export function CloneBingoForm({
           startDate={startDate}
           endDate={endDate}
           minStartDate={dates.minStartDate}
-          minEndDate={dates.minEndDate}
+          minEndDateTime={dates.minEndDateTime}
+          endError={dates.endError}
           onNameChange={setName}
           onStartDateChange={dates.handleStartDateChange}
           onEndDateChange={dates.handleEndDateChange}

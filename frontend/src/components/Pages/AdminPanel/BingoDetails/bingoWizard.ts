@@ -14,10 +14,13 @@ export interface WizardFields {
   teamNames: string[];
 }
 
+/** True when both dates are set and the end is strictly after the start. */
+export function isEndAfterStart(startDate: string, endDate: string): boolean {
+  return Boolean(startDate && endDate && new Date(endDate) > new Date(startDate));
+}
+
 export function areDatesValid({ bingoName, startDate, endDate }: WizardFields): boolean {
-  return Boolean(
-    bingoName.trim() && startDate && endDate && new Date(endDate) > new Date(startDate),
-  );
+  return Boolean(bingoName.trim()) && isEndAfterStart(startDate, endDate);
 }
 
 export function areTeamsValid({ numberOfTeams, teamNames }: WizardFields): boolean {

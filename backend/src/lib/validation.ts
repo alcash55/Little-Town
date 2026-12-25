@@ -21,6 +21,45 @@ export function validateBody(schema: ZodTypeAny): RequestHandler {
 }
 
 // -------------------------------------------------------
+// Bingo date order, shared by create, update, and clone. Dates stay loose
+// strings (no ISO regex), but a value that does not parse, or an end that is
+// not after the start, is rejected here instead of being stored. A date left
+// out is skipped: an update may send only one of the two.
+// -------------------------------------------------------
+
+function checkDateOrder(
+  dates: { start?: string; end?: string },
+  names: { start: string; end: string },
+  ctx: z.RefinementCtx
+): void {
+  const times: Record<"start" | "end", number | null> = {
+    start: null,
+    end: null,
+  };
+  for (const key of ["start", "end"] as const) {
+    const value = dates[key];
+    if (!value) continue;
+    const time = Date.parse(value);
+    if (Number.isNaN(time)) {
+      ctx.addIssue({
+        code: "custom",
+        path: [names[key]],
+        message: `${names[key]} must be a valid date`,
+      });
+      return;
+    }
+    times[key] = time;
+  }
+  if (times.start !== null && times.end !== null && times.end <= times.start) {
+    ctx.addIssue({
+      code: "custom",
+      path: [names.end],
+      message: `${names.end} must be after ${names.start}`,
+    });
+  }
+}
+
+// -------------------------------------------------------
 // Bingo details (POST /bingo/details)
 // -------------------------------------------------------
 
@@ -37,7 +76,9 @@ export const bingoDetailsSchema = z.object({
       { message: "Team names must be unique" }
     )
     .optional(),
-});
+}).superRefine((v, ctx) =>
+  checkDateOrder(v, { start: "start", end: "end" }, ctx)
+);
 
 // -------------------------------------------------------
 // Bingo update (PUT /bingo/:id)
@@ -61,7 +102,13 @@ export const bingoUpdateSchema = z.object({
       { message: "Team names must be unique" }
     )
     .optional(),
-});
+}).superRefine((v, ctx) =>
+  checkDateOrder(
+    { start: v.startDate, end: v.endDate },
+    { start: "startDate", end: "endDate" },
+    ctx
+  )
+);
 
 // -------------------------------------------------------
 // Board tiles (POST/PUT /bingo/board)
@@ -236,7 +283,13 @@ export const bingoCloneSchema = z.object({
   name: z.string().min(1, "Bingo name is required"),
   startDate: z.string().min(1, "startDate is required"),
   endDate: z.string().min(1, "endDate is required"),
-});
+}).superRefine((v, ctx) =>
+  checkDateOrder(
+    { start: v.startDate, end: v.endDate },
+    { start: "startDate", end: "endDate" },
+    ctx
+  )
+);
 
 // -------------------------------------------------------
 // Reassign a claimed RSN to a different user (PATCH

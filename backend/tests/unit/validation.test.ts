@@ -378,6 +378,78 @@ describe("bingoCloneSchema (POST /admin/bingo/clone)", () => {
     const result = bingoCloneSchema.safeParse(rest);
     expect(result.success).toBe(false);
   });
+
+  test("rejects an end before the start, naming the rule", () => {
+    const result = bingoCloneSchema.safeParse({
+      ...valid,
+      startDate: "2026-08-15T18:00:00.000Z",
+      endDate: "2026-08-15T09:00:00.000Z",
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0]?.message).toBe(
+        "endDate must be after startDate"
+      );
+    }
+  });
+
+  test("rejects an end equal to the start", () => {
+    const result = bingoCloneSchema.safeParse({
+      ...valid,
+      endDate: valid.startDate,
+    });
+    expect(result.success).toBe(false);
+  });
+
+  test("rejects a date that is not a date", () => {
+    const result = bingoCloneSchema.safeParse({ ...valid, startDate: "soon" });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0]?.message).toBe(
+        "startDate must be a valid date"
+      );
+    }
+  });
+});
+
+describe("bingo create and update date order", () => {
+  const range = {
+    start: "2026-08-15T18:00:00.000Z",
+    end: "2026-08-15T09:00:00.000Z",
+  };
+
+  test("bingoDetailsSchema rejects an end before the start", () => {
+    const result = bingoDetailsSchema.safeParse({ name: "Round 2", ...range });
+    expect(result.success).toBe(false);
+  });
+
+  test("bingoDetailsSchema accepts a later end, or only one date", () => {
+    expect(
+      bingoDetailsSchema.safeParse({
+        name: "Round 2",
+        start: range.end,
+        end: range.start,
+      }).success
+    ).toBe(true);
+    expect(
+      bingoDetailsSchema.safeParse({ name: "Round 2", start: range.start })
+        .success
+    ).toBe(true);
+  });
+
+  test("bingoUpdateSchema rejects an end before the start", () => {
+    const result = bingoUpdateSchema.safeParse({
+      startDate: range.start,
+      endDate: range.end,
+    });
+    expect(result.success).toBe(false);
+  });
+
+  test("bingoUpdateSchema accepts one date alone", () => {
+    expect(bingoUpdateSchema.safeParse({ endDate: range.end }).success).toBe(
+      true
+    );
+  });
 });
 
 describe("rsnClaimReassignSchema (PATCH /admin/rsn-claims/:rsnNormalized)", () => {
