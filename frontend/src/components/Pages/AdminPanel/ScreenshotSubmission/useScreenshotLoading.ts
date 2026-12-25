@@ -28,6 +28,8 @@ export function useScreenshotLoading({
   const [refreshing, setRefreshing] = useState(false);
   /** Guards `refresh` against overlapping calls without depending on render state. */
   const refreshingRef = useRef(false);
+  /** Set when a refresh is asked for mid-refresh: the running one may have read the queue too early. */
+  const refreshAgainRef = useRef(false);
 
   useEffect(() => {
     void Promise.all([
@@ -39,11 +41,17 @@ export function useScreenshotLoading({
   }, [fetchPending, fetchUnattributed, fetchTeamsAndBoard, fetchPlayers]);
 
   const refresh = useCallback(async () => {
-    if (refreshingRef.current) return;
+    if (refreshingRef.current) {
+      refreshAgainRef.current = true;
+      return;
+    }
     refreshingRef.current = true;
     setRefreshing(true);
     try {
-      await Promise.all([fetchPending(), fetchUnattributed(), fetchTeamsAndBoard()]);
+      do {
+        refreshAgainRef.current = false;
+        await Promise.all([fetchPending(), fetchUnattributed(), fetchTeamsAndBoard()]);
+      } while (refreshAgainRef.current);
     } finally {
       refreshingRef.current = false;
       setRefreshing(false);
