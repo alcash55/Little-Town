@@ -1,4 +1,5 @@
 import { getDb } from "./client.js";
+import { AppError } from "../middleware/errorHandler.js";
 
 // -------------------------------------------------------
 // Types
@@ -293,6 +294,20 @@ export function buildBoardTileCompletion<
   }));
 }
 
+/**
+ * Review writes must only move a row that is still 'pending'. The routes
+ * check status first, but two admins on the same queue item both pass that
+ * check; this makes the UPDATE itself the guard so the loser gets a 409
+ * instead of overwriting the winner's decision.
+ */
+function notPendingError(id: string): AppError {
+  return new AppError(
+    `Submission ${id} is no longer pending, so it cannot be reviewed again`,
+    409,
+    "SUBMISSION_NOT_PENDING"
+  );
+}
+
 export async function approveSubmission(
   id: string,
   input: {
@@ -316,11 +331,13 @@ export async function approveSubmission(
       reviewed_at: new Date().toISOString(),
     })
     .eq("id", id)
+    .eq("status", "pending")
     .select("*")
-    .single();
+    .maybeSingle();
 
-  if (error || !data)
-    throw new Error(`Failed to approve submission: ${error?.message}`);
+  if (error)
+    throw new Error(`Failed to approve submission: ${error.message}`);
+  if (!data) throw notPendingError(id);
   return data as BingoSubmission;
 }
 
@@ -336,9 +353,9 @@ export async function approveSubmission(
  * that route's doc comment in routes/admin.ts for the full rationale.
  * Always overwrites (same semantics as approveSubmission's own tile_id/
  * team_id write) so re-tagging before a final decision is a normal, safe
- * operation. Callers must verify the submission is still 'pending' first
- * (same pattern as approveSubmission/denySubmission's route-level checks) —
- * this function itself doesn't gate on status.
+ * operation. The UPDATE only matches a 'pending' row and throws a 409
+ * AppError otherwise, so a tag that loses a race with an approval cannot
+ * move the approved row to another tile.
  */
 export async function tagPendingSubmission(
   id: string,
@@ -348,11 +365,12 @@ export async function tagPendingSubmission(
     .from("bingo_submissions")
     .update({ tile_id: input.tileId, team_id: input.teamId })
     .eq("id", id)
+    .eq("status", "pending")
     .select("*")
-    .single();
+    .maybeSingle();
 
-  if (error || !data)
-    throw new Error(`Failed to tag submission: ${error?.message}`);
+  if (error) throw new Error(`Failed to tag submission: ${error.message}`);
+  if (!data) throw notPendingError(id);
   return data as BingoSubmission;
 }
 
@@ -414,11 +432,12 @@ export async function denySubmission(
       reviewed_at: new Date().toISOString(),
     })
     .eq("id", id)
+    .eq("status", "pending")
     .select("*")
-    .single();
+    .maybeSingle();
 
-  if (error || !data)
-    throw new Error(`Failed to deny submission: ${error?.message}`);
+  if (error) throw new Error(`Failed to deny submission: ${error.message}`);
+  if (!data) throw notPendingError(id);
   return data as BingoSubmission;
 }
 
