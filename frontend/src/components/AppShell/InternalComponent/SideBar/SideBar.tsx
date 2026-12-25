@@ -35,6 +35,8 @@ export default function SideBar({
       onClose={close}
       slotProps={{
         paper: {
+          // Only the temporary drawer is a modal dialog, and a dialog needs a name.
+          'aria-label': desktop ? undefined : 'Site menu',
           sx: {
             width,
             height: desktop ? '100%' : '100dvh',
