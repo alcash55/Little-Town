@@ -344,3 +344,35 @@ describe('useTeamDrafter — RSN claims admin (TEAM-BRIEF.md Sprint 17, Track B2
     });
   });
 });
+
+describe('useTeamDrafter — unsaved draft layout', () => {
+  const player = (id: string, rsn: string) => ({
+    player: {
+      id,
+      bingo_id: 'bingo-1',
+      team_id: null,
+      captain_team_id: null,
+      rsn,
+      registered_by: null,
+      registered_at: '2026-01-01',
+    },
+  });
+  const roster = [player('p-a', 'Alpha'), player('p-b', 'Bravo'), player('p-c', 'Charlie')];
+
+  it('shows an error when Reset Teams fails', async () => {
+    installRouter([
+      (url, options) =>
+        options?.method === 'DELETE' && url.endsWith('/bingo/draft')
+          ? jsonResponse(500, { error: 'Database unavailable' })
+          : null,
+    ]);
+    const { result } = renderHook(() => useTeamDrafter());
+    await waitFor(() => expect(result.current.loadingPlayers).toBe(false));
+
+    await act(async () => {
+      await result.current.resetDraft();
+    });
+
+    expect(result.current.submitError).not.toBeNull();
+  });
+});
