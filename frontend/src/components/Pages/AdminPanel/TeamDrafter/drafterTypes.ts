@@ -98,7 +98,7 @@ export function buildDraftItems(playerList: BingoPlayer[], teamList: BingoTeam[]
   return { pool, ...map };
 }
 
-function locate(layout: DraftItems, rsn: string): string | undefined {
+export function containerHolding(layout: DraftItems, rsn: string): string | undefined {
   return Object.keys(layout).find((container) => layout[container]?.includes(rsn));
 }
 
@@ -118,10 +118,10 @@ interface Layouts {
  */
 function placement(rsn: string, layouts: Layouts): string | undefined {
   const { current, saved, fresh, captains } = layouts;
-  const serverContainer = locate(fresh, rsn);
+  const serverContainer = containerHolding(fresh, rsn);
   if (captains.has(rsn)) return serverContainer;
-  const dragged = locate(current, rsn);
-  const moved = dragged !== undefined && dragged !== locate(saved, rsn);
+  const dragged = containerHolding(current, rsn);
+  const moved = dragged !== undefined && dragged !== containerHolding(saved, rsn);
   return moved && dragged in fresh ? dragged : serverContainer;
 }
 

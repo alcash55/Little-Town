@@ -9,9 +9,11 @@ import {
   type UnclaimedState,
 } from './useDraftDerived';
 import { useDraftSubmit, type DraftSubmitState } from './useDraftSubmit';
+import { useRosterLoad, type ReloadRoster, type RosterLoadState } from './useRosterLoad';
 import { useRosterActions, type RosterActionsState } from './useRosterActions';
 import { useRsnClaimsAdmin, type RsnClaimsAdminState } from './useRsnClaimsAdmin';
 import { useSideAccounts, type SideAccountsState } from './useSideAccounts';
+import type { BingoTeam } from './drafterTypes';
 
 export { normalizeRsnForMatch } from './drafterTypes';
 export type {
@@ -24,12 +26,7 @@ export type {
   SideAccount,
 } from './drafterTypes';
 
-interface ReloadState {
-  /** Refetches teams and players; the retry for a failed roster load. */
-  reloadPlayers: () => Promise<void>;
-}
-
-export type TeamDrafterState = ReloadState &
+export type TeamDrafterState = RosterLoadState &
   BingoTeamsState &
   DraftBoardState &
   DraftDerivedState &
@@ -43,7 +40,12 @@ export type TeamDrafterState = ReloadState &
 type DraftBoard = ReturnType<typeof useDraftBoard>;
 
 /** Connects the submit and reset requests to the board's saved-layout state. */
-function useBoardSubmit(board: DraftBoard, reloadPlayers: () => Promise<void>): DraftSubmitState {
+function useBoardSubmit(input: {
+  board: DraftBoard;
+  teams: BingoTeam[];
+  reloadPlayers: ReloadRoster;
+}): DraftSubmitState {
+  const { board, teams, reloadPlayers } = input;
   const { draftItems, savedDraftItems, discardDrags, setSavedDraftItems, setTeamsEverSubmitted } =
     board;
   const onSubmitted = useCallback(
@@ -55,6 +57,7 @@ function useBoardSubmit(board: DraftBoard, reloadPlayers: () => Promise<void>): 
   );
   const onReset = useCallback(() => setTeamsEverSubmitted(false), [setTeamsEverSubmitted]);
   return useDraftSubmit({
+    teams,
     draftItems,
     savedDraftItems,
     reloadPlayers,
@@ -66,17 +69,13 @@ function useBoardSubmit(board: DraftBoard, reloadPlayers: () => Promise<void>): 
 
 export function useTeamDrafter(): TeamDrafterState {
   const board = useDraftBoard();
-  const { loadPlayers, players, draftItems, savedDraftItems, teamsEverSubmitted } = board;
-  const bingo = useBingoTeams(loadPlayers);
-  const { teams, reloadTeams } = bingo;
-  // Teams reload with the roster: a team another admin deleted would otherwise
-  // stay on the board, with its players, until the page is reloaded.
-  const reloadPlayers = useCallback(
-    async () => loadPlayers(await reloadTeams()),
-    [loadPlayers, reloadTeams],
-  );
+  const { applyPlayers, players, draftItems, savedDraftItems, teamsEverSubmitted } = board;
+  const bingo = useBingoTeams();
+  const { teams, applyTeams } = bingo;
+  const roster = useRosterLoad({ applyTeams, applyPlayers });
+  const { reloadPlayers } = roster;
 
-  const submit = useBoardSubmit(board, reloadPlayers);
+  const submit = useBoardSubmit({ board, teams, reloadPlayers });
 
   const claims = useRsnClaimsAdmin();
   const derived = useDraftDerived({
@@ -85,6 +84,7 @@ export function useTeamDrafter(): TeamDrafterState {
     draftItems,
     savedDraftItems,
     submitting: submit.submitting,
+    rosterIsStale: roster.loadingPlayers || roster.playersError !== null,
     teamsEverSubmitted,
   });
   const unclaimed = useUnclaimedPlayers({
@@ -94,7 +94,7 @@ export function useTeamDrafter(): TeamDrafterState {
   });
 
   return {
-    reloadPlayers,
+    ...roster,
     ...bingo,
     ...board,
     ...derived,

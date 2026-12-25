@@ -27,6 +27,9 @@ export function DrafterSection({ hook }: { hook: TeamDrafterState }): ReactEleme
         resetDraft={hook.resetDraft}
         loadingBingo={hook.loadingBingo}
         bingoError={hook.bingoError}
+        loadingPlayers={hook.loadingPlayers}
+        playersError={hook.playersError}
+        reloadPlayers={hook.reloadPlayers}
         unclaimedRsnSet={hook.unclaimedRsnSet}
       />
     </Stack>

@@ -14,6 +14,8 @@ interface DraftDerivedInput {
   draftItems: DraftItems;
   savedDraftItems: DraftItems;
   submitting: boolean;
+  /** The roster is loading or failed to load, so a submit could undo changes not shown yet. */
+  rosterIsStale: boolean;
   teamsEverSubmitted: boolean;
 }
 
@@ -29,7 +31,8 @@ export interface DraftDerivedState {
 }
 
 export function useDraftDerived(input: DraftDerivedInput): DraftDerivedState {
-  const { teams, players, draftItems, savedDraftItems, submitting, teamsEverSubmitted } = input;
+  const { teams, players, draftItems, savedDraftItems, teamsEverSubmitted } = input;
+  const submitBlocked = input.submitting || input.rosterIsStale;
   const teamNameById = useMemo(() => Object.fromEntries(teams.map((t) => [t.id, t.name])), [teams]);
   const anyTeamHasPlayers = teams.some((t) => (draftItems[t.id]?.length ?? 0) > 0);
   const poolIsEmpty = (draftItems['pool']?.length ?? 0) === 0 && players.length > 0;
@@ -39,7 +42,7 @@ export function useDraftDerived(input: DraftDerivedInput): DraftDerivedState {
     anyTeamHasPlayers,
     poolIsEmpty,
     draftIsDirty,
-    submitTeamsDisabled: submitting || !poolIsEmpty || (teamsEverSubmitted && !draftIsDirty),
+    submitTeamsDisabled: submitBlocked || !poolIsEmpty || (teamsEverSubmitted && !draftIsDirty),
     submitTeamsLabel: teamsEverSubmitted && draftIsDirty ? 'Update Teams' : 'Submit Teams',
   };
 }
