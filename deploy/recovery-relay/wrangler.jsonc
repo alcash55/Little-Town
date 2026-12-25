@@ -28,7 +28,8 @@
     "diamond-dogs": {
       "vars": {
         "CLAN_NAME": "The Diamond Dogs",
-        // Undecided. The relay refuses to send while this is empty.
+        // Needs this clan's own domain, never littletown.gay or a subdomain.
+        // The relay refuses to send while this is empty.
         "SENDER_ADDRESS": "",
         // The host in the clan's reset links: PUBLIC_FRONTEND_URL on Render if
         // that is set, otherwise the Render address.

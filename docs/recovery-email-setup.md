@@ -58,8 +58,9 @@ To stop sending, remove both variables from Render.
 
 ## Set up The Diamond Dogs
 
-The sending domain is undecided, so `SENDER_ADDRESS` is empty and that Worker
-answers 500 to everything. Once there is a domain:
+The Diamond Dogs need a domain of their own. Never send their email from
+`littletown.gay` or a subdomain of it. Until they have one, `SENDER_ADDRESS` is
+empty and that Worker answers 500 to everything. Once there is a domain:
 
 1. Set `SENDER_ADDRESS` in the `diamond-dogs` block.
 2. Set `FRONTEND_HOST` to the host in the clan's reset links. That is the host
