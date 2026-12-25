@@ -86,7 +86,10 @@ function useExistingBingo(
     [setForm, setIdentity],
   );
 
-  const existingBingo = useCallback(async () => applyOutcome(await fetchExistingBingo()), [applyOutcome]);
+  const existingBingo = useCallback(
+    async () => applyOutcome(await fetchExistingBingo()),
+    [applyOutcome],
+  );
 
   const loadExistingBingo = useCallback(
     async () => populate(await existingBingo()),
@@ -166,10 +169,7 @@ function useBingoSubmit({
 }
 
 export interface BingoDetailsState
-  extends Omit<FormFields, 'form' | 'setForm'>,
-    FormValues,
-    BingoIdentity,
-    SubmitState {
+  extends Omit<FormFields, 'form' | 'setForm'>, FormValues, BingoIdentity, SubmitState {
   refetchBingo: () => Promise<void>;
   submitted: boolean;
   setSubmitted: Dispatch<SetStateAction<boolean>>;
@@ -180,9 +180,10 @@ export interface BingoDetailsState
 }
 
 export function useBingoDetails(): BingoDetailsState {
-  const { form, setForm, ...fields } = useFormFields();
-  const [identity, setIdentity] = useState<BingoIdentity>(NO_BINGO);
   const [submitted, setSubmitted] = useState(false);
+  // The banner describes the saved form, so an edit retires it.
+  const { form, setForm, ...fields } = useFormFields(() => setSubmitted(false));
+  const [identity, setIdentity] = useState<BingoIdentity>(NO_BINGO);
   const load = useExistingBingo(setForm, setIdentity);
   const submit = useBingoSubmit({
     form,

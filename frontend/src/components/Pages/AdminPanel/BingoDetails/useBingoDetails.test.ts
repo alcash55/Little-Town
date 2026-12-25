@@ -377,3 +377,29 @@ describe('useBingoDetails — success banner after a later failed save', () => {
     expect(result.current.submitted).toBe(false);
   });
 });
+
+describe('useBingoDetails — saved banner', () => {
+  it('hides the saved banner once the admin edits the form again', async () => {
+    const existing = {
+      id: 'local-fixture',
+      name: 'Existing',
+      status: 'draft',
+      startDate: '2099-10-25T10:30:00.000Z',
+      endDate: '2099-11-02T18:45:00.000Z',
+      boardSize: 16,
+      numberOfTeams: 2,
+      teams: ['Red', 'Blue'],
+      tasks: [],
+    };
+    mockedFetchWithAuth.mockImplementation(async () => jsonResponse(200, { data: existing }));
+    const { result } = renderHook(() => useBingoDetails());
+    await waitFor(() => expect(result.current.isBingo).toBe(true));
+
+    act(() => result.current.setBingoName('Renamed'));
+    await act(() => result.current.handleSubmit());
+    expect(result.current.submitted).toBe(true);
+
+    act(() => result.current.setBingoName('Renamed again'));
+    expect(result.current.submitted).toBe(false);
+  });
+});

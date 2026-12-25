@@ -11,7 +11,6 @@ interface Options {
 
 export interface BoardSubmitState {
   submitted: boolean;
-  setSubmitted: (submitted: boolean) => void;
   submitError: string | null;
   submitBoard: () => Promise<void>;
   resetSubmit: () => void;
@@ -23,21 +22,23 @@ export function useBoardSubmit({
   isExistingBoard,
   onSaved,
 }: Options): BoardSubmitState {
-  const [submitted, setSubmitted] = useState(false);
+  // The board the banner belongs to. Any edit makes a new array, so the banner
+  // goes away on its own instead of describing a board the admin has changed.
+  const [submittedBoard, setSubmittedBoard] = useState<Tile[] | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const submitBoard = async (): Promise<void> => {
     setSubmitError(null);
     // A new attempt supersedes the last result; otherwise a failed save shows
     // under the previous save's success banner.
-    setSubmitted(false);
+    setSubmittedBoard(null);
     try {
       const outcome = await sendBoard({ board, isExisting: isExistingBoard });
       if (!outcome.ok) {
         setSubmitError(outcome.message);
         return;
       }
-      setSubmitted(true);
+      setSubmittedBoard(board);
       onSaved();
       clearDraft(bingoId);
     } catch (error) {
@@ -47,9 +48,9 @@ export function useBoardSubmit({
   };
 
   const resetSubmit = (): void => {
-    setSubmitted(false);
+    setSubmittedBoard(null);
     setSubmitError(null);
   };
 
-  return { submitted, setSubmitted, submitError, submitBoard, resetSubmit };
+  return { submitted: submittedBoard === board, submitError, submitBoard, resetSubmit };
 }

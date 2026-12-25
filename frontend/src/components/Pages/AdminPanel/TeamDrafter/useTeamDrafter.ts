@@ -40,6 +40,30 @@ export type TeamDrafterState = ReloadState &
   SideAccountsState &
   RsnClaimsAdminState;
 
+type DraftBoard = ReturnType<typeof useDraftBoard>;
+
+/** Connects the submit and reset requests to the board's saved-layout state. */
+function useBoardSubmit(board: DraftBoard, reloadPlayers: () => Promise<void>): DraftSubmitState {
+  const { draftItems, savedDraftItems, discardDrags, setSavedDraftItems, setTeamsEverSubmitted } =
+    board;
+  const onSubmitted = useCallback(
+    (items: typeof draftItems) => {
+      setSavedDraftItems(items);
+      setTeamsEverSubmitted(true);
+    },
+    [setSavedDraftItems, setTeamsEverSubmitted],
+  );
+  const onReset = useCallback(() => setTeamsEverSubmitted(false), [setTeamsEverSubmitted]);
+  return useDraftSubmit({
+    draftItems,
+    savedDraftItems,
+    reloadPlayers,
+    onSubmitted,
+    discardDrags,
+    onReset,
+  });
+}
+
 export function useTeamDrafter(): TeamDrafterState {
   const board = useDraftBoard();
   const { loadPlayers, players, draftItems, savedDraftItems, teamsEverSubmitted } = board;
@@ -52,16 +76,7 @@ export function useTeamDrafter(): TeamDrafterState {
     [loadPlayers, reloadTeams],
   );
 
-  const { discardDrags, setSavedDraftItems, setTeamsEverSubmitted } = board;
-  const onSubmitted = useCallback(
-    (items: typeof draftItems) => {
-      setSavedDraftItems(items);
-      setTeamsEverSubmitted(true);
-    },
-    [setSavedDraftItems, setTeamsEverSubmitted],
-  );
-  const onReset = useCallback(() => setTeamsEverSubmitted(false), [setTeamsEverSubmitted]);
-  const submit = useDraftSubmit({ draftItems, reloadPlayers, onSubmitted, discardDrags, onReset });
+  const submit = useBoardSubmit(board, reloadPlayers);
 
   const claims = useRsnClaimsAdmin();
   const derived = useDraftDerived({

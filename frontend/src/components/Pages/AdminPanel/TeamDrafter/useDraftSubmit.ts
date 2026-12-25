@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { fetchWithAuth } from '../../../../utils/fetchWithAuth';
 import { adminUrl, requestFailure, responseErrorMessage } from './drafterApi';
-import type { DraftItems } from './drafterTypes';
+import { draftsEqual, type DraftItems } from './drafterTypes';
 
 interface Assignment {
   rsn: string;
@@ -67,6 +67,7 @@ export interface DraftSubmitState {
 
 interface DraftSubmitOptions {
   draftItems: DraftItems;
+  savedDraftItems: DraftItems;
   reloadPlayers: () => Promise<void>;
   onSubmitted: (items: DraftItems) => void;
   /** Runs before the reload, which would otherwise keep unsaved drags. */
@@ -76,10 +77,11 @@ interface DraftSubmitOptions {
 
 /** Submit or reset the team draft. */
 export function useDraftSubmit(options: DraftSubmitOptions): DraftSubmitState {
-  const { draftItems, reloadPlayers, onSubmitted, discardDrags, onReset } = options;
+  const { draftItems, savedDraftItems, reloadPlayers, onSubmitted, discardDrags, onReset } =
+    options;
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [submitSuccess, setSubmitSuccess] = useState(false);
+  const [submitted, setSubmitSuccess] = useState(false);
 
   const submitDraft = useCallback(async (): Promise<void> => {
     setSubmitting(true);
@@ -117,5 +119,7 @@ export function useDraftSubmit(options: DraftSubmitOptions): DraftSubmitState {
     onReset();
   }, [reloadPlayers, discardDrags, onReset]);
 
+  // The banner describes the saved layout, so a later drag retires it.
+  const submitSuccess = submitted && draftsEqual(draftItems, savedDraftItems);
   return { submitting, submitError, submitSuccess, submitDraft, resetDraft };
 }
