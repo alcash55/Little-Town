@@ -11,6 +11,7 @@ import {
   UnresolvableTilesAlert,
 } from './OverviewAlerts';
 import { FinalScoresAlert } from './FinalScoresAlert';
+import { MissingBaselinesAlert } from './StartingScoreAlerts';
 import { overviewTotals } from './overviewTotals';
 
 interface OverviewBannersProps {
@@ -63,11 +64,17 @@ function DataBanners({ state }: { state: BingoOverviewState }): ReactElement {
   );
 }
 
+function BaselineBanner({ bingo, state }: OverviewBannersProps): ReactElement | null {
+  if (!bingo.missingBaselines?.length) return null;
+  return <MissingBaselinesAlert names={bingo.missingBaselines} ended={state.isComplete} />;
+}
+
 export function OverviewBanners({ bingo, state }: OverviewBannersProps): ReactElement {
   return (
     <>
       <HistoryBanner bingo={bingo} state={state} />
       {state.isComplete && bingo.finalRefresh && <FinalScoresAlert refresh={bingo.finalRefresh} />}
+      <BaselineBanner bingo={bingo} state={state} />
       <RefreshMessage state={state} />
       <EndedBanner state={state} />
       <DataBanners state={state} />

@@ -312,6 +312,24 @@ All admin routes require a valid JWT with role `admin` or `moderator`.
 | POST   | `/api/admin/bingo/screenshots/:id/approve` | admin, moderator | Approve a submission; body `{ tileId, teamId }` (admin assigns which tile/team it counts for) |
 | POST   | `/api/admin/bingo/screenshots/:id/deny`    | admin, moderator | Deny a submission                                                                             |
 
+### Starting scores
+
+A bingo starts only when every main and side account has a starting score that
+was fetched during that attempt. Otherwise it stays a draft, and
+`bingos.start_waiting_for` lists the accounts that did not load.
+
+- The cron tries a due bingo again every 5 minutes, and never forces a start.
+- `POST /api/admin/bingo/activate` answers 422 with the account names. An API
+  caller can still pass `{ "force": true }`. The app never does.
+- A bingo whose end date has also passed is not started. It needs new dates.
+- Once a bingo runs, every cron tick takes a starting score for accounts without
+  one, such as someone who joined while the hiscores were down. Only play after
+  that score counts.
+
+Admins see the reason as `bingo.startWait` and `bingo.missingBaselines` on
+`GET /api/admin/bingo/details` and `/bingo/latest`. Apply migration
+`20261225000100_bingo_start_wait.sql` before the backend rollout.
+
 ### Last score refresh
 
 When a bingo ends, by its end date, "End early", or a status edit, a database

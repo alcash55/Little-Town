@@ -2,6 +2,7 @@ import { getActiveBingo, getDueDraftBingos } from "../db/bingos.js";
 import { getBingoPlayers } from "../db/players.js";
 import {
   activateBingoWithSnapshots,
+  fillMissingBaselines,
   HISCORE_CONCURRENCY,
 } from "./bingoActivation.js";
 import { mapWithConcurrency } from "../lib/concurrency.js";
@@ -12,8 +13,10 @@ import {
   completeEndedBingos,
   deleteExpiredHiscoreHistory,
 } from "./bingoLifecycle.js";
+import type { BingoConfig } from "../types/index.js";
 
 const INTERVAL_MS = 20 * 60 * 1000; // 20 minutes
+const START_RETRY_MS = 5 * 60 * 1000;
 
 let cronTimer: ReturnType<typeof setTimeout> | null = null;
 let stopped = false;
@@ -42,12 +45,15 @@ export function isBingoPastEnd(
 
 /**
  * Time until the next tick. An end date before then wakes the cron just after
- * it, so the last score refresh picks up as little later play as possible.
+ * it, so the last score refresh picks up as little later play as possible. A
+ * bingo that waits to start is tried again sooner, so it starts close to time.
  */
 export function nextTickDelay(
-  endDate: string | null | undefined,
+  bingo: Pick<BingoConfig, "status" | "endDate" | "startWait"> | null,
   now: Date = new Date()
 ): number {
+  if (bingo?.startWait && !bingo.startWait.ended) return START_RETRY_MS;
+  const endDate = bingo?.status === "active" ? bingo.endDate : null;
   const untilEnd = endDate ? Date.parse(endDate) - now.getTime() : NaN;
   return untilEnd > 0 && untilEnd < INTERVAL_MS ? untilEnd + 1000 : INTERVAL_MS;
 }
@@ -70,13 +76,8 @@ export function nextTickDelay(
  * per-metric history exists to reconstruct "gains as of end_date" after the
  * fact — and is explicitly out of scope for this fix.
  *
- * Side accounts only ever get a 'current' refresh here, never 'start' —
- * same as main accounts, whose 'start' snapshot is only ever taken once, at
- * registration or activation (see services/sideAccountSnapshots.ts and
- * services/bingoActivation.ts). A side account added after activation with
- * no 'start' snapshot yet won't get one from the cron; it needs a manual
- * retake (POST /bingo/:bingoId/retake-start-snapshots) or a future
- * dedicated action — known limitation, not in this pass's scope.
+ * This only writes 'current'. A missing 'start' is retried separately by
+ * fillActiveBingoBaselines.
  */
 export async function refreshAllPlayerSnapshots(): Promise<{
   succeeded: number;
@@ -147,16 +148,14 @@ export async function refreshAllPlayerSnapshots(): Promise<{
 }
 
 /**
- * Auto-activates any draft bingo whose scheduled start_date has passed,
- * using the same snapshot-then-activate logic as the manual admin route.
+ * Starts any draft bingo whose start date has passed, once every account has a
+ * starting score. Until then the bingo stays a draft, the overview shows which
+ * accounts it waits for, and the next tick tries again.
  *
- * Unlike the manual "Start now" route, this always forces activation through
- * even if some players' start snapshots failed — there's no admin present to
- * decide, and leaving a due bingo stuck in draft forever is worse than a few
- * missing snapshots. Failures are logged loudly; an admin can fix them later
- * via POST /api/admin/bingo/:bingoId/retake-start-snapshots.
+ * A bingo whose end date has passed as well is left alone. Starting it would
+ * end it on the next tick with no scores.
  */
-async function autoActivateDueBingos(): Promise<void> {
+export async function autoActivateDueBingos(): Promise<void> {
   // Only one bingo can be active at a time (uq_bingos_one_active) — if one
   // already is, there's nothing to activate and no point snapshot-fanning-out.
   const activeBingo = await getActiveBingo();
@@ -164,31 +163,20 @@ async function autoActivateDueBingos(): Promise<void> {
 
   const dueBingos = await getDueDraftBingos();
   for (const bingo of dueBingos) {
-    if (!bingo.id) continue;
+    if (!bingo.id || isBingoPastEnd(bingo.endDate)) continue;
     try {
-      const { activated, succeeded, failed } = await activateBingoWithSnapshots(
-        bingo.id,
-        {
-          force: true,
-          source: "cron",
-        }
-      );
+      const { activated, blocked, succeeded, waitingFor } =
+        await activateBingoWithSnapshots(bingo.id, { source: "cron" });
+      if (blocked) {
+        console.warn(
+          `[playerSnapshotCron] "${bingo.name}" waits to start. No starting score for: ` +
+            waitingFor.map((a) => a.rsn).join(", ")
+        );
+      }
       if (activated) {
         console.log(
-          `[playerSnapshotCron] Auto-activated bingo "${
-            bingo.name
-          }" (${succeeded} snapshot(s) saved${
-            failed.length ? `, ${failed.length} failed` : ""
-          }).`
+          `[playerSnapshotCron] Auto-activated bingo "${bingo.name}" (${succeeded} snapshot(s) saved).`
         );
-        if (failed.length) {
-          console.warn(
-            `[playerSnapshotCron] Auto-activation of "${bingo.name}" had ${failed.length} failed start ` +
-              `snapshot(s) — retake via POST /api/admin/bingo/${
-                bingo.id
-              }/retake-start-snapshots: ${failed.join("; ")}`
-          );
-        }
         // Only one bingo can be active — stop after the first success.
         break;
       }
@@ -198,6 +186,23 @@ async function autoActivateDueBingos(): Promise<void> {
         e
       );
     }
+  }
+}
+
+/** Retries missing starting scores in the running bingo. */
+export async function fillActiveBingoBaselines(): Promise<void> {
+  const bingo = await getActiveBingo();
+  if (!bingo?.id || bingo.status !== "active" || isBingoPastEnd(bingo.endDate))
+    return;
+  const { failed, sideResults } = await fillMissingBaselines(bingo.id, "cron");
+  const stillMissing = [
+    ...failed,
+    ...sideResults.filter((r) => !r.ok).map((r) => r.error),
+  ];
+  if (stillMissing.length) {
+    console.warn(
+      `[playerSnapshotCron] Still no starting score: ${stillMissing.join("; ")}`
+    );
   }
 }
 
@@ -218,6 +223,10 @@ async function tick(): Promise<void> {
     );
     await deleteExpiredHiscoreHistory();
     await autoActivateDueBingos();
+    // Its own catch: the scores below still need their refresh.
+    await fillActiveBingoBaselines().catch((e) =>
+      console.error("[playerSnapshotCron] Filling starting scores failed:", e)
+    );
     await refreshAllPlayerSnapshots();
   } catch (e) {
     console.error("[playerSnapshotCron] Tick error:", e);
@@ -226,10 +235,7 @@ async function tick(): Promise<void> {
   if (stopped) return;
   const bingo = await getActiveBingo().catch(() => null);
   if (stopped) return;
-  cronTimer = setTimeout(
-    tick,
-    nextTickDelay(bingo?.status === "active" ? bingo.endDate : null)
-  );
+  cronTimer = setTimeout(tick, nextTickDelay(bingo));
 }
 
 export function startPlayerSnapshotCron(): void {

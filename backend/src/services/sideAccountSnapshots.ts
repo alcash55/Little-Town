@@ -39,6 +39,8 @@ export interface SideSnapshotResult {
   rsn: string;
   ok: boolean;
   error?: string;
+  /** True when the hiscores have no such name. */
+  notFound?: boolean;
 }
 
 /**
@@ -83,6 +85,7 @@ async function snapshotOneSideAccount(
       return {
         ...base,
         ok: false,
+        notFound: true,
         error: `Side account "${sideAccount.rsn}" is not ranked on the OSRS hiscores`,
       };
     }
@@ -207,7 +210,8 @@ export async function snapshotAllSideAccounts(
   players: Pick<BingoPlayer, "id">[],
   types: Array<"start" | "current">,
   source: RsnChangeSource,
-  retakeExisting = false
+  retakeExisting = false,
+  notBefore?: Date
 ): Promise<SideSnapshotResult[]> {
   if (!players.length) return [];
 
@@ -221,5 +225,11 @@ export async function snapshotAllSideAccounts(
         : []
   );
 
-  return snapshotSideAccountTasks(tasks, types, source, retakeExisting);
+  return snapshotSideAccountTasks(
+    tasks,
+    types,
+    source,
+    retakeExisting,
+    notBefore
+  );
 }

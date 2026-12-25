@@ -1,6 +1,11 @@
 import { getDb } from "./client.js";
 import { AppError } from "../middleware/errorHandler.js";
-import { BingoConfig, BingoStatus } from "../types/index.js";
+import {
+  BingoConfig,
+  BingoStatus,
+  StartWait,
+  WaitingAccount,
+} from "../types/index.js";
 
 type Tile = Record<string, unknown> & {
   // Only ever present on tiles returned by getActiveBingoBoard() below (it
@@ -26,8 +31,22 @@ type Tile = Record<string, unknown> & {
 const BINGO_WITH_TEAMS_SELECT =
   "*, bingo_teams(id, name, created_at), bingo_board_tiles(task)";
 
+/**
+ * The stored accounts come from the last blocked start. Reading the dates here
+ * means a bingo moved to a later start stops waiting without a cleanup write.
+ */
+function mapStartWait(row: Record<string, any>): StartWait | undefined {
+  const isPast = (date: string | null) =>
+    Boolean(date) && Date.parse(date!) <= Date.now();
+  if (row.status !== "draft" || !isPast(row.start_date)) return undefined;
+  const ended = isPast(row.end_date);
+  const accounts: WaitingAccount[] = row.start_waiting_for ?? [];
+  return ended || accounts.length ? { accounts, ended } : undefined;
+}
+
 function mapBingo(row: Record<string, any>): BingoConfig {
   const teamRows: { id: string; name: string }[] = row.bingo_teams ?? [];
+  const startWait = mapStartWait(row);
   return {
     id: row.id,
     name: row.name,
@@ -54,6 +73,7 @@ function mapBingo(row: Record<string, any>): BingoConfig {
         missing: row.final_refresh_missing ?? [],
       },
     }),
+    ...(startWait && { startWait }),
   };
 }
 
@@ -252,6 +272,20 @@ export async function activateBingo(bingoId: string): Promise<boolean> {
  * snapshot cron to auto-activate them without an admin manually clicking
  * "Start now".
  */
+/** Records which accounts a blocked start is waiting for, so admins can see it. */
+export async function recordStartWait(
+  bingoId: string,
+  accounts: WaitingAccount[]
+): Promise<void> {
+  const { error } = await getDb()
+    .from("bingos")
+    .update({ start_waiting_for: accounts })
+    .eq("id", bingoId)
+    .eq("status", "draft");
+  if (error)
+    throw new Error(`Failed to record why the bingo waits: ${error.message}`);
+}
+
 export async function getDueDraftBingos(): Promise<BingoConfig[]> {
   const { data, error } = await bingoWithTeamsQuery()
     .eq("status", "draft")

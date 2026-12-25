@@ -14,6 +14,14 @@ export type NewBingoPayload = {
 /** The last score refresh of an ended bingo. `missing` lists accounts it could not update. */
 export type FinalRefresh = { finished: boolean; missing: string[] };
 
+/** Why a planned bingo is past its start date but has not started. */
+export type StartWait = {
+  /** `found` is false when the hiscores have no such name. */
+  accounts: { rsn: string; found: boolean }[];
+  /** True once the end date has passed too. */
+  ended: boolean;
+};
+
 export type BingoConfig = {
   id?: string;
   name: string;
@@ -29,6 +37,9 @@ export type BingoConfig = {
   createdAt?: string;
   updatedAt?: string;
   finalRefresh?: FinalRefresh;
+  startWait?: StartWait;
+  /** Accounts in a started bingo without a starting score. */
+  missingBaselines?: string[];
 };
 
 interface BingoDetailsJson {

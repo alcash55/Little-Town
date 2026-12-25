@@ -17,6 +17,9 @@ import {
   upsertRsnClaim,
 } from "../db/rsnClaims.js";
 
+/** The hiscores cache serves entries this old without a new request. */
+const MAX_START_AGE_MS = 5 * 60 * 1000;
+
 const router = Router();
 
 router.use(protect);
@@ -176,6 +179,10 @@ router.post(
     // player already has one (e.g. re-claiming an already-tracked RSN).
     if (bingo.status === "active") {
       try {
+        // An old cached score would credit play from before they joined. The
+        // cron takes the starting score instead when the hiscores are down.
+        if (Date.now() - hiscoreData.updatedAt.getTime() > MAX_START_AGE_MS)
+          throw new Error("The hiscores are out of date");
         await savePlayerSnapshot(player.id, "start", hiscoreData);
         await savePlayerSnapshot(player.id, "current", hiscoreData);
       } catch (e) {

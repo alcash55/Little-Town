@@ -769,6 +769,29 @@ export async function getAllSideAccounts(
   return result;
 }
 
+/** Main accounts in a bingo that have no starting score. */
+export async function getPlayersMissingStartSnapshot(
+  bingoId: string
+): Promise<BingoPlayer[]> {
+  const players = await getBingoPlayers(bingoId);
+  if (!players.length) return [];
+
+  const { data, error } = await getDb()
+    .from("bingo_player_hiscores")
+    .select("player_id")
+    .in(
+      "player_id",
+      players.map((p) => p.id)
+    )
+    .is("side_account_id", null)
+    .eq("type", "start");
+  if (error)
+    throw new Error(`Failed to check player snapshots: ${error.message}`);
+
+  const haveStart = new Set((data ?? []).map((row) => row.player_id));
+  return players.filter((p) => !haveStart.has(p.id));
+}
+
 /**
  * Side accounts in a bingo that have never had a 'start' snapshot written —
  * e.g. one added to a player after the bingo was already active, whose

@@ -68,13 +68,19 @@ describe("nextTickDelay", () => {
   const MINUTE = 60_000;
 
   test("wakes just after an end date that falls before the next tick", () => {
-    expect(nextTickDelay("2026-12-01T12:05:00.000Z", now)).toBe(5 * MINUTE + 1000);
+    expect(nextTickDelay({ status: "active", endDate: "2026-12-01T12:05:00.000Z" }, now)).toBe(5 * MINUTE + 1000);
   });
 
-  test.each([null, undefined, "not-a-date", "2026-12-02T12:00:00.000Z", "2026-11-30T12:00:00.000Z"])(
+  test("ignores the end date of a bingo that is not running", () => {
+    const draft = { status: "draft" as const, endDate: "2026-12-01T12:05:00.000Z" };
+    expect(nextTickDelay(draft, now)).toBe(20 * MINUTE);
+    expect(nextTickDelay(null, now)).toBe(20 * MINUTE);
+  });
+
+  test.each(["not-a-date", "2026-12-02T12:00:00.000Z", "2026-11-30T12:00:00.000Z"])(
     "keeps the 20 minute interval for %p",
     (endDate) => {
-      expect(nextTickDelay(endDate, now)).toBe(20 * MINUTE);
+      expect(nextTickDelay({ status: "active", endDate }, now)).toBe(20 * MINUTE);
     }
   );
 });

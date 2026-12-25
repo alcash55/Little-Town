@@ -43,6 +43,23 @@ export interface BingoConfig {
   updatedAt?: string;
   /** Set once the bingo ends. `missing` names accounts that kept their last score. */
   finalRefresh?: { finished: boolean; missing: string[] };
+  /** Set while a planned bingo is past its start date and has not started. */
+  startWait?: StartWait;
+  /** Admin routes only. Accounts in a started bingo without a starting score. */
+  missingBaselines?: string[];
+}
+
+/** An account that has no starting score yet. */
+export interface WaitingAccount {
+  rsn: string;
+  /** False when the hiscores have no such name, so trying again will not help. */
+  found: boolean;
+}
+
+export interface StartWait {
+  accounts: WaitingAccount[];
+  /** True once the end date has passed too. The bingo then needs new dates. */
+  ended: boolean;
 }
 
 export interface SideAccount {
