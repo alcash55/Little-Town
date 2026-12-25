@@ -28,15 +28,22 @@ inserts `bingo_submissions` rows (deduped on `discord_message_id`). `startDiscor
 / `stopDiscordScreenshotService` follow the same start/stop pattern as the cron services.
 `reactToSubmissionMessage` is called by `routes/admin.ts` on approve/deny (best-effort).
 
+### `teamMoves.ts`
+
+`saveScoresBeforeMove(bingo, moves)` loads fresh hiscores for everyone about to leave a team in a
+running bingo, so the split between the old and new team is current. It never throws and stops
+waiting after 20 seconds.
+
 ### `completionEngine.ts`
 
 The single tile-completion engine (TEAM-BRIEF.md Sprint 13, Track A — "one completion engine, one
 source of truth"). Kill Count/Experience tiles auto-complete for a team when the team's summed
-member deltas (main + side accounts, current − start) reach `target_value`; Drops tiles complete
+deltas (main + side accounts, current − start) reach `target_value`; Drops tiles complete
 from an approved `bingo_submissions` row, as before. `computeCompletion` is pure (unit-testable);
 `computeBingoCompletion` is the DB-touching orchestrator that `routes/bingo.ts` (`/board`,
 `/my-team-data`) and `db/playerStats.ts` (`getTeamStats`) all call instead of each re-deriving
 completion themselves. A trackable tile whose task can't be matched to a hiscore skill/activity
 name lands in `unresolvableTiles` and never auto-completes for anyone. See the file's header
 comment for the full dedupe rationale (why a legacy approved submission on a now-trackable tile
-can never double-count against the auto-verified total).
+can never double-count against the auto-verified total). A player who changed team
+counts for each team only with what they gained on it.

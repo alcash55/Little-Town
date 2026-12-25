@@ -1,4 +1,5 @@
 import { getDb } from "./client.js";
+import { getTeamChanges, type TeamChange } from "./teamChanges.js";
 import { BingoTeam } from "../types/index.js";
 
 // -------------------------------------------------------
@@ -21,6 +22,20 @@ interface HistoryRow {
   total_xp: number;
   taken_at: string;
   type: "start" | "current";
+}
+
+/** A player's total XP when they left a team. */
+export interface TeamXpChange {
+  teamId: string | null;
+  /** Undefined when no score was saved at that point. */
+  totalXp?: number;
+}
+
+/** The part of a player's total XP that was gained while on one team. */
+interface TeamStint {
+  playerId: string;
+  from: number;
+  to: number;
 }
 
 /**
@@ -50,12 +65,15 @@ interface HistoryRow {
  *    players, of each player's (xp as of that date) - (their own baseline).
  *    "As of that date" carries a player's last known value forward across
  *    dates where they have no new observation (e.g. one player's account
- *    stopped reporting) rather than treating them as flat-zero on days nrom
+ *    stopped reporting) rather than treating them as flat-zero on days when
  *    other players still have data — otherwise a single missed cron tick for
  *    one player would visibly dip the whole team's cumulative line.
- * 5. Players with no team assignment don't contribute to any team's series.
- *    Teams with zero eligible players get an empty `series` (not omitted —
- *    every configured team is always present, per the frozen contract).
+ * 5. When a player changed team during the bingo, each team keeps what the
+ *    player gained while on it (see db/teamChanges.ts). The old team's part is
+ *    fixed from then on, and the new team starts from the XP at the move.
+ * 6. XP gained without a team counts for the next team the player joins.
+ *    Teams nobody with a baseline has been on get an empty `series` (not
+ *    omitted: every configured team is always present).
  * ===========================================================================
  */
 export async function getTeamXpHistory(
@@ -64,38 +82,91 @@ export async function getTeamXpHistory(
 ): Promise<TeamXpHistory[]> {
   const db = getDb();
 
-  const { data: players, error: playersError } = await db
-    .from("bingo_players")
-    .select("id, team_id")
-    .eq("bingo_id", bingoId)
-    .not("team_id", "is", null);
+  const [{ data: players, error: playersError }, changesByPlayer] =
+    await Promise.all([
+      db.from("bingo_players").select("id, team_id").eq("bingo_id", bingoId),
+      getTeamChanges(bingoId),
+    ]);
 
   if (playersError)
     throw new Error(`Failed to get players: ${playersError.message}`);
-  const playerRows = (players ?? []) as Array<{ id: string; team_id: string }>;
+  const playerRows = (
+    (players ?? []) as Array<{ id: string; team_id: string | null }>
+  ).filter((p) => p.team_id || changesByPlayer.has(p.id));
 
-  if (!playerRows.length) {
-    return teams.map((team) => ({
-      teamId: team.id,
-      teamName: team.name,
-      series: [],
-    }));
-  }
-
-  const playerIds = playerRows.map((p) => p.id);
-  const teamByPlayer = new Map(playerRows.map((p) => [p.id, p.team_id]));
+  if (!playerRows.length) return buildTeamXpHistory(teams, [], [], new Map());
 
   const { data: history, error: historyError } = await db
     .from("bingo_player_hiscore_history")
     .select("player_id, total_xp, taken_at, type")
-    .in("player_id", playerIds)
+    .in(
+      "player_id",
+      playerRows.map((p) => p.id)
+    )
     .is("side_account_id", null)
     .order("taken_at", { ascending: true });
 
   if (historyError)
     throw new Error(`Failed to get hiscore history: ${historyError.message}`);
+
+  return buildTeamXpHistory(
+    teams,
+    playerRows,
+    (history ?? []) as HistoryRow[],
+    new Map(
+      [...changesByPlayer].map(([playerId, changes]) => [
+        playerId,
+        changes.map(toXpChange),
+      ])
+    )
+  );
+}
+
+function toXpChange({ team_id, scores }: TeamChange): TeamXpChange {
+  return {
+    teamId: team_id,
+    totalXp: scores
+      .find((s) => s.side_account_id === null)
+      ?.skills?.find((skill) => skill.name === "Overall")?.xp,
+  };
+}
+
+/** Rule 5: split each player's XP range into one part per team they were on. */
+function groupStintsByTeam(
+  players: Array<{ id: string; team_id: string | null }>,
+  baselineByPlayer: Map<string, number>,
+  changesByPlayer: Map<string, TeamXpChange[]>
+): Map<string, TeamStint[]> {
+  const stintsByTeam = new Map<string, TeamStint[]>();
+  for (const { id: playerId, team_id } of players) {
+    let from = baselineByPlayer.get(playerId);
+    if (from === undefined) continue;
+    const ends: TeamXpChange[] = [
+      ...(changesByPlayer.get(playerId) ?? []),
+      { teamId: team_id, totalXp: Infinity },
+    ];
+    for (const { teamId, totalXp } of ends) {
+      const to = Math.max(totalXp ?? from, from);
+      if (teamId) {
+        const stints = stintsByTeam.get(teamId) ?? [];
+        stints.push({ playerId, from, to });
+        stintsByTeam.set(teamId, stints);
+      }
+      from = to;
+    }
+  }
+  return stintsByTeam;
+}
+
+/** The bucketing rules above, without the database. */
+export function buildTeamXpHistory(
+  teams: BingoTeam[],
+  players: Array<{ id: string; team_id: string | null }>,
+  history: HistoryRow[],
+  changesByPlayer: Map<string, TeamXpChange[]>
+): TeamXpHistory[] {
   // Hiscores report an unranked Overall as -1, which would chart as one extra XP gained.
-  const rows = ((history ?? []) as HistoryRow[]).map((row) => ({
+  const rows = history.map((row) => ({
     ...row,
     total_xp: Math.max(0, row.total_xp),
   }));
@@ -115,78 +186,39 @@ export async function getTeamXpHistory(
     if (!baselineByPlayer.has(row.player_id)) continue;
     const date = row.taken_at.slice(0, 10);
     allDates.add(date);
-    let perPlayer = dailyByPlayer.get(row.player_id);
-    if (!perPlayer) {
-      perPlayer = new Map();
-      dailyByPlayer.set(row.player_id, perPlayer);
-    }
-    const prevMax = perPlayer.get(date);
-    if (prevMax === undefined || row.total_xp > prevMax)
-      perPlayer.set(date, row.total_xp);
+    const perPlayer = dailyByPlayer.get(row.player_id) ?? new Map();
+    dailyByPlayer.set(row.player_id, perPlayer);
+    perPlayer.set(date, Math.max(row.total_xp, perPlayer.get(date) ?? 0));
   }
-
   const sortedDates = Array.from(allDates).sort();
 
-  const sortedSeriesByPlayer = new Map<
-    string,
-    Array<{ date: string; value: number }>
-  >();
-  for (const [playerId, dailyMap] of dailyByPlayer) {
-    const arr = Array.from(dailyMap.entries())
-      .map(([date, value]) => ({ date, value }))
-      .sort((a, b) => a.date.localeCompare(b.date));
-    sortedSeriesByPlayer.set(playerId, arr);
+  // Rule 4: each player's last known XP on every date, carried forward.
+  const xpByDate = new Map<string, number[]>();
+  for (const [playerId, daily] of dailyByPlayer) {
+    let last = baselineByPlayer.get(playerId)!;
+    xpByDate.set(
+      playerId,
+      sortedDates.map((date) => (last = daily.get(date) ?? last))
+    );
   }
 
-  // Rule 5: group eligible (team-assigned, has a baseline) players by team.
-  const playersByTeam = new Map<string, string[]>();
-  for (const [playerId, teamId] of teamByPlayer) {
-    if (!baselineByPlayer.has(playerId)) continue;
-    if (!playersByTeam.has(teamId)) playersByTeam.set(teamId, []);
-    playersByTeam.get(teamId)!.push(playerId);
-  }
+  const stintsByTeam = groupStintsByTeam(
+    players,
+    baselineByPlayer,
+    changesByPlayer
+  );
 
   return teams.map((team) => {
-    const teamPlayerIds = playersByTeam.get(team.id) ?? [];
-    if (!teamPlayerIds.length || !sortedDates.length) {
-      return { teamId: team.id, teamName: team.name, series: [] };
-    }
-
-    // Rule 4: two-pointer carry-forward walk per player across sortedDates.
-    const seriesIndex = new Map<string, number>(
-      teamPlayerIds.map((id) => [id, -1])
-    );
-    const currentValue = new Map<string, number>(
-      teamPlayerIds.map((id) => [id, baselineByPlayer.get(id)!])
-    );
-
-    const series: TeamXpSeriesPoint[] = sortedDates.map((date) => {
-      for (const playerId of teamPlayerIds) {
-        const playerSeries = sortedSeriesByPlayer.get(playerId) ?? [];
-        let i = seriesIndex.get(playerId)!;
-        while (
-          i + 1 < playerSeries.length &&
-          playerSeries[i + 1].date <= date
-        ) {
-          i++;
-          currentValue.set(playerId, playerSeries[i].value);
-        }
-        seriesIndex.set(playerId, i);
-      }
-
-      const totalXpGained = teamPlayerIds.reduce(
-        (sum, playerId) =>
-          sum +
-          Math.max(
-            0,
-            currentValue.get(playerId)! - baselineByPlayer.get(playerId)!
-          ),
-        0
-      );
-
-      return { date: `${date}T00:00:00.000Z`, totalXpGained };
-    });
-
+    const stints = stintsByTeam.get(team.id) ?? [];
+    const series = stints.length
+      ? sortedDates.map((date, i) => ({
+          date: `${date}T00:00:00.000Z`,
+          totalXpGained: stints.reduce((sum, { playerId, from, to }) => {
+            const xp = xpByDate.get(playerId)![i];
+            return sum + Math.min(Math.max(xp, from), to) - from;
+          }, 0),
+        }))
+      : [];
     return { teamId: team.id, teamName: team.name, series };
   });
 }

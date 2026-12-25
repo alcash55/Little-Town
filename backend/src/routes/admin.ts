@@ -84,6 +84,8 @@ import {
   getApprovedSubmissionsMissingAttribution,
   countPendingSubmissions,
 } from "../db/bingoSubmissions.js";
+import { getFormerTeamIds } from "../db/teamChanges.js";
+import { saveScoresBeforeMove } from "../services/teamMoves.js";
 import {
   getPlayerStats,
   PlayerStat,
@@ -304,6 +306,13 @@ router.delete(
         .status(404)
         .json({ success: false, error: "No active bingo found" });
 
+    const players = await getBingoPlayers(bingo.id);
+    await saveScoresBeforeMove(
+      { id: bingo.id, status: bingo.status },
+      players
+        .filter((player) => !player.captain_team_id)
+        .map((player) => ({ player, teamId: null }))
+    );
     await resetPlayerTeams(bingo.id);
     res
       .status(200)
@@ -742,12 +751,17 @@ router.get(
     if (!bingo?.id)
       return res.status(404).json({ success: false, error: "No bingo found" });
 
-    const [rows, sideAccountsByPlayer] = await Promise.all([
+    const [rows, sideAccountsByPlayer, formerTeamIds] = await Promise.all([
       getAllPlayerSnapshots(bingo.id),
       getAllSideAccounts(bingo.id),
+      getFormerTeamIds(bingo.id),
     ]);
     const data = rows.map((row) => ({
       ...row,
+      player: {
+        ...row.player,
+        formerTeamIds: formerTeamIds.get(row.player.id) ?? [],
+      },
       sideAccounts: sideAccountsByPlayer[row.player.id] ?? [],
     }));
     res.status(200).json({ success: true, data });
@@ -965,6 +979,37 @@ router.put(
 // Team draft — assign players to teams
 // -------------------------------------------------------
 
+/** A bingo's players, with the teams each one left since it started. */
+async function getRosterWithFormerTeams(bingoId: string) {
+  const [players, formerTeamIds] = await Promise.all([
+    getBingoPlayers(bingoId),
+    getFormerTeamIds(bingoId),
+  ]);
+  return players.map((player) => ({
+    ...player,
+    formerTeamIds: formerTeamIds.get(player.id) ?? [],
+  }));
+}
+
+/** Loads fresh scores for the players these assignments take off a team. */
+async function saveScoresFor(
+  bingo: { id?: string; status?: string },
+  assignments: Array<{ rsn: string; teamId: string | null }>
+): Promise<void> {
+  if (!bingo.id || bingo.status !== "active") return;
+  const teamByRsn = new Map(
+    assignments.map(({ rsn, teamId }) => [rsn.toLowerCase(), teamId])
+  );
+  const players = await getBingoPlayers(bingo.id);
+  await saveScoresBeforeMove(
+    { id: bingo.id, status: bingo.status },
+    players.flatMap((player) => {
+      const teamId = teamByRsn.get(player.rsn.toLowerCase());
+      return teamId === undefined ? [] : [{ player, teamId }];
+    })
+  );
+}
+
 // Set or clear team captain (one captain per team)
 router.patch(
   "/bingo/players/:rsn/captain",
@@ -982,6 +1027,8 @@ router.patch(
         .status(404)
         .json({ success: false, error: "No active bingo found" });
 
+    if (captainTeamId)
+      await saveScoresFor(bingo, [{ rsn, teamId: captainTeamId }]);
     const player = await updatePlayerCaptain(
       bingo.id,
       rsn,
@@ -1015,6 +1062,7 @@ router.patch(
       });
     }
 
+    await saveScoresFor(bingo, [{ rsn, teamId: teamId ?? null }]);
     const player = await updatePlayerTeam(bingo.id, rsn, teamId ?? null);
     res.status(200).json({ success: true, data: player });
   })
@@ -1063,6 +1111,7 @@ router.post(
       });
     }
 
+    await saveScoresFor(bingo, assignments);
     const results = await Promise.allSettled(
       assignments.map(({ rsn, teamId }) =>
         updatePlayerTeam(bingo.id!, rsn, teamId ?? null)
@@ -1376,7 +1425,9 @@ router.post(
     }
 
     // Must resolve to a bingo_players.id on `teamId` within the submission's bingo (contract 2).
-    const rosterPlayers = await getBingoPlayers(submission.bingo_id);
+    const rosterPlayers = await getRosterWithFormerTeams(
+      submission.bingo_id
+    );
     const validationError = validateApprovalPlayerId(
       playerId,
       teamId,
@@ -1516,7 +1567,9 @@ router.patch(
         });
     }
 
-    const rosterPlayers = await getBingoPlayers(submission.bingo_id);
+    const rosterPlayers = await getRosterWithFormerTeams(
+      submission.bingo_id
+    );
     const validationError = validateApprovalPlayerId(
       playerId,
       submission.team_id,

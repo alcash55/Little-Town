@@ -3,6 +3,7 @@ import express from "express";
 import jwt from "jsonwebtoken";
 import type { Server } from "node:http";
 import type { PlayerSnapshot } from "../../src/db/players.js";
+import type { TeamChange } from "../../src/db/teamChanges.js";
 
 // Keep module replacements in a child process. The router, authentication,
 // event selector, board loader and completion math all run their real code.
@@ -91,6 +92,10 @@ mock.module("../../src/db/players.js", () => ({
     ["side-0", { start: snapshot("side-0", "start", 0), current: snapshot("side-0", "current", 5) }],
   ]),
 }));
+let teamChanges: TeamChange[] = [];
+mock.module("../../src/db/teamChanges.js", () => ({
+  getTeamChanges: async () => new Map(teamChanges.length ? [["player-0", teamChanges]] : []),
+}));
 mock.module("../../src/db/users.js", () => ({
   findUserById: async (id: string) => ({ id, username: id, role: id === "admin" ? "admin" : "user",
     createdAt: "2026-01-01", updatedAt: "2026-01-01" }),
@@ -113,6 +118,7 @@ afterAll(() => server.close());
 beforeEach(() => {
   selectorReads = 0;
   noEvent = false;
+  teamChanges = [];
   boardEventIds.length = 0;
   rosterEventIds.length = 0;
   ownerLookups.length = 0;
@@ -151,6 +157,28 @@ test("impersonation resolves the effective caller's own team", async () => {
   expect(data.teamId).toBe("team-1");
   expect(data.players.map((player: { playerId: string }) => player.playerId)).toEqual(["player-1"]);
   expect(ownerLookups).toEqual([["first", callerIds[1]]]);
+});
+test("a player who changed team shows each team only what they gained there", async () => {
+  // Player 0 left team 1 with 12 of the 20 gained so far on the main account.
+  const { skills, activities } = snapshot("player-0", "current", 12);
+  teamChanges = [{ player_id: "player-0", team_id: "team-1",
+    scores: [{ side_account_id: null, skills, activities }] }];
+
+  const oldTeam = (await (await request(callerIds[1])).json()).data;
+  expect(oldTeam.players.map((p: { rsn: string; formerMember: boolean; skillDeltas: object }) =>
+    [p.rsn, p.formerMember, p.skillDeltas])).toEqual([
+    ["Player 0", true, { attack: 12 }],
+    ["Player 1", false, { attack: 40 }],
+  ]);
+  expect(oldTeam.tiles.map((tile: { teamProgress: number }) => tile.teamProgress)).toEqual([52, 52]);
+
+  selectorReads = 0;
+  const newTeam = (await (await request(callerIds[0])).json()).data;
+  // 8 on the main account since the move, plus 5 on the side account, which
+  // had no saved score at the move.
+  expect(newTeam.players.map((p: { rsn: string; skillDeltas: object }) =>
+    [p.rsn, p.skillDeltas])).toEqual([["Player 0", { attack: 13 }]]);
+  expect(newTeam.tiles.map((tile: { teamProgress: number }) => tile.teamProgress)).toEqual([13, 13]);
 });
 test("no event keeps the 404 response without loading players or tiles", async () => {
   noEvent = true;

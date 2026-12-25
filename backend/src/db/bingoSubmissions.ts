@@ -196,17 +196,26 @@ export async function getSubmissionById(
  * Validates a screenshot-approval `playerId` against the submission's bingo
  * roster (contract 2). Pure over the passed-in roster so it's unit-testable
  * without a DB — route handlers supply the roster via `getBingoPlayers()`.
+ * A player who left the team during the bingo is accepted too, for a drop they
+ * got before the move.
  * Returns null when valid (including `playerId` omitted entirely); an error
  * message otherwise.
  */
 export function validateApprovalPlayerId(
   playerId: string | undefined,
   teamId: string,
-  roster: Array<{ id: string; team_id: string | null }>
+  roster: Array<{
+    id: string;
+    team_id: string | null;
+    formerTeamIds?: string[];
+  }>
 ): string | null {
   if (playerId === undefined) return null;
   const player = roster.find((p) => p.id === playerId);
-  if (!player || player.team_id !== teamId) {
+  if (
+    !player ||
+    (player.team_id !== teamId && !player.formerTeamIds?.includes(teamId))
+  ) {
     return "playerId must be a registered player on the given team";
   }
   return null;

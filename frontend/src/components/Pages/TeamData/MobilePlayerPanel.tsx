@@ -8,7 +8,7 @@ import {
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { CaptainStar } from '../../CaptainStar';
 import { appColors } from '../../../layout/Theme';
-import { fmtDate } from './helpers';
+import { syncLabel } from './helpers';
 import { MobileTileRow } from './MobileTileRow';
 import type { PlayerRow, TileInfo } from './useTeamData';
 
@@ -24,7 +24,7 @@ function PlayerHeading({ player }: { player: PlayerRow }): React.JSX.Element {
         </Typography>
       </Stack>
       <Typography variant="caption" sx={{ color: appColors.mutedText }}>
-        {player.snapshotTakenAt ? `Synced ${fmtDate(player.snapshotTakenAt)}` : 'No snapshot yet'}
+        {syncLabel(player, 'Synced ')}
       </Typography>
     </Stack>
   );

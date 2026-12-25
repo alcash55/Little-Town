@@ -25,7 +25,7 @@ Admin-only routes at `/api/admin`. All routes require `protect` + `authorize("ad
 - `PUT /bingo/board` — replace the tile board for the active bingo
 - `GET /bingo/board` — get the current tile board
 - `GET /bingo/screenshots/pending` — pending Discord screenshot submissions with signed image URLs
-- `POST /bingo/screenshots/:id/approve` — approve a submission; body `{ tileId, teamId, playerId? }`.
+- `POST /bingo/screenshots/:id/approve` — approve a submission; body `{ tileId, teamId, playerId? }`. `playerId` must be on the team now or have left it during the bingo.
   `playerId`, if present, must be a `bingo_players.id` on `teamId` within the submission's bingo (400
   otherwise) and is persisted to `bingo_submissions.player_id`.
 - `POST /bingo/screenshots/:id/deny` — deny a submission

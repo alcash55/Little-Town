@@ -11,6 +11,14 @@ export function fmtDate(iso: string | null | undefined): string {
     : '—';
 }
 
+/** The line under a player's name: when their scores were saved, or that they left. */
+export function syncLabel(player: PlayerRow, prefix = ''): string {
+  if (player.formerMember) return 'Left the team';
+  return player.snapshotTakenAt
+    ? `${prefix}${fmtDate(player.snapshotTakenAt)}`
+    : 'No snapshot yet';
+}
+
 /**
  * Mirrors backend/src/services/completionEngine.ts's `normalizeTaskText`
  * exactly (trim -> lowercase -> collapse internal whitespace) — copied, not

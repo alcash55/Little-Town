@@ -351,6 +351,25 @@ JOIN bingo_players main
    = lower(btrim(regexp_replace(s.rsn, '[-_\s\u00A0]+', ' ', 'g')));
 ```
 
+### Team changes during a bingo
+
+When a player leaves a team after the start, a database trigger saves the scores
+of their main and side accounts in `bingo_player_team_changes`. Gains up to that
+point stay with the old team, and later gains go to the new one. This covers one
+assignment, a whole draft, "Reset Teams", a new captain, and a deleted team.
+
+- Tiles, team points, the XP chart, and Team Data all use the same split.
+- An approved drop keeps the team it was approved for. Reviewers can still pick a
+  player who left, for a drop from before the move.
+- XP and kills gained without a team count for the next team the player joins.
+- The API loads fresh hiscores right before a move, for at most 20 seconds. An
+  account that does not load is split at its last saved score.
+- Points earned for a team that is deleted belong to nobody.
+- Moves made before the migration were not recorded, so they cannot be split.
+
+Apply migration `20261225000300_team_change_scores.sql` before the backend
+rollout.
+
 ### Last score refresh
 
 When a bingo ends, by its end date, "End early", or a status edit, a database

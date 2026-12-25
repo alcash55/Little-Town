@@ -13,7 +13,7 @@ import {
 import { CaptainStar } from '../../CaptainStar';
 import { appColors } from '../../../layout/Theme';
 import { PlayerRow, TileInfo } from './useTeamData';
-import { fmtDate, getTileCell, tileTarget, tileTypeColor } from './helpers';
+import { getTileCell, syncLabel, tileTarget, tileTypeColor } from './helpers';
 import { TileStatusCell } from './TileStatusCell';
 
 const TILE_COL_WIDTH = 220;
@@ -81,7 +81,7 @@ const PlayerHeaderCell = ({ player }: { player: PlayerRow }) => (
         </Typography>
       </Stack>
       <Typography variant="caption" sx={{ color: appColors.mutedText, fontSize: 12 }}>
-        {player.snapshotTakenAt ? fmtDate(player.snapshotTakenAt) : 'No snapshot yet'}
+        {syncLabel(player)}
       </Typography>
     </Stack>
   </TableCell>
