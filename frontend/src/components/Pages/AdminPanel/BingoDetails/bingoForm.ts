@@ -114,7 +114,13 @@ export function useFormFields(): FormFields {
   );
 
   const handleTeamNameChange = (index: number, value: string): void => {
-    const updated = [...form.teamNames];
+    // Fill any skipped slots with '' so the array never has holes: validation
+    // (`every`, `map`) skips holes, so a hole reads as a name that was filled in
+    // and JSON.stringify sends it as null.
+    const updated = Array.from(
+      { length: Math.max(form.teamNames.length, index + 1) },
+      (_, i) => form.teamNames[i] ?? '',
+    );
     updated[index] = value;
     patch({ teamNames: updated });
   };
