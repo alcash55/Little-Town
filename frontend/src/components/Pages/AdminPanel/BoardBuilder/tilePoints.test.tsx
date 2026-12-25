@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { getContrastRatio } from '@mui/material/styles';
 import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from '../../../../layout/Theme';
 import { fetchWithAuth } from '../../../../utils/fetchWithAuth';
@@ -176,4 +177,23 @@ it.each(tileKinds)('does not save an edited $type tile without its amount', asyn
   fireEvent.click(save);
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   await saveBoard([{ ...saved, [kind.field]: 7 }]);
+});
+
+it('keeps the red text of the edit dialog readable', async () => {
+  await renderBuilder();
+  const { dialog } = await openEditDialog();
+  type(dialog.getByRole('spinbutton', { name: /Points/ }), '');
+
+  const redText = [
+    dialog.getByText(pointsMessage),
+    dialog.getByText('Points', { selector: 'label' }),
+    dialog.getByRole('button', { name: 'Cancel' }),
+  ];
+  for (const element of redText) {
+    const { color } = getComputedStyle(element);
+    // The dialog surface composites to #20251e.
+    expect(getContrastRatio(color, '#20251e'), `${element.textContent} ${color}`).toBeGreaterThan(
+      4.5,
+    );
+  }
 });

@@ -26,7 +26,8 @@ export function EditTileDialog({
         {editingTile && <EditTileFields editing={editingTile} data={data} onChange={onChange} />}
       </DialogContent>
       <DialogActions>
-        <Button onClick={onCancel} color="error">
+        {/* error.light: the default red is under 4.5:1 on the dialog. */}
+        <Button onClick={onCancel} color="error" sx={{ color: 'error.light' }}>
           Cancel
         </Button>
         <Button

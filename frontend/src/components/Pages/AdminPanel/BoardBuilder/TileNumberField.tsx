@@ -29,6 +29,12 @@ export function TileNumberField({ id, label, min, value, onChange }: Props): Rea
       error={invalid}
       helperText={invalid ? `Enter a whole number of ${min} or more.` : undefined}
       slotProps={{ htmlInput: { min, step: 1 } }}
+      // error.light: the default red is under 4.5:1 on the edit dialog.
+      sx={{
+        '& .MuiFormHelperText-root.Mui-error, & .MuiInputLabel-root.Mui-error': {
+          color: 'error.light',
+        },
+      }}
     />
   );
 }
