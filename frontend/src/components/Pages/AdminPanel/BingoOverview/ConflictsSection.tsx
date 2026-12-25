@@ -38,7 +38,7 @@ function ConflictCard({ conflict }: { conflict: PlayerConflict }): ReactElement 
             size="small"
             sx={{
               bgcolor: isHigh ? 'rgba(211,47,47,0.16)' : 'rgba(255,167,38,0.16)',
-              color: isHigh ? 'error.main' : 'warning.main',
+              color: isHigh ? 'error.light' : 'warning.main',
               fontWeight: 600,
             }}
           />

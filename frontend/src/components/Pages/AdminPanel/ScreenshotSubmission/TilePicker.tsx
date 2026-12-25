@@ -24,7 +24,7 @@ function TileHint({
 }): ReactElement | null {
   if (missingIds) {
     return (
-      <Typography variant="caption" sx={{ color: 'error.main' }}>
+      <Typography variant="caption" sx={{ color: 'error.light' }}>
         No tile options available — the board endpoint isn&apos;t returning tile ids yet.
       </Typography>
     );

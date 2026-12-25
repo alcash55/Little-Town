@@ -31,7 +31,7 @@ function ConfirmNameField({ bingoName, state }: EndBingoDialogProps): ReactEleme
       onChange={(e) => setEndConfirmName(e.target.value)}
       error={mismatch}
       helperText={mismatch ? 'Name does not match' : ' '}
-      sx={{ '& .MuiFormHelperText-root': { color: '#f44336' } }}
+      sx={{ '& .MuiFormHelperText-root': { color: 'error.light' } }}
     />
   );
 }

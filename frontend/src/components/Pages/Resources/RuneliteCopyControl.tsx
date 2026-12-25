@@ -52,7 +52,7 @@ function RuneliteCopyControl({ config }: RuneliteCopyControlProps): React.JSX.El
       </Button>
       <CopyStatus message={copied ? `Copied ${config.label} to clipboard` : ''} />
       {copyError && (
-        <Typography variant="caption" role="alert" sx={{ color: '#f44336' }}>
+        <Typography variant="caption" role="alert" sx={{ color: 'error.light' }}>
           Copy failed
         </Typography>
       )}
