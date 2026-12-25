@@ -60,13 +60,19 @@ export function SortableItem({
     disabled: { draggable: isCaptain },
   });
 
+  // dnd-kit describes every item as something to pick up with Space, which a
+  // captain cannot be.
+  const dragAttributes = isCaptain
+    ? { ...attributes, 'aria-roledescription': undefined, 'aria-describedby': undefined }
+    : attributes;
+
   const name = isCaptain ? `${id}, captain` : String(id);
 
   const chip = (
     <Chip
       icon={isCaptain ? <LockIcon fontSize="small" /> : dragIcon}
       ref={setNodeRef}
-      {...attributes}
+      {...dragAttributes}
       {...listeners}
       label={isUnclaimed ? <UnclaimedLabel text={String(id)} /> : name}
       aria-label={name}

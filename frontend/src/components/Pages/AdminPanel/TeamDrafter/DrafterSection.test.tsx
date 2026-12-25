@@ -127,4 +127,13 @@ describe('captains on the board', () => {
     expect(screen.getByRole('button', { name: 'Bob' }).getAttribute('aria-disabled')).toBe('false');
     expect(screen.getByText(/Captains stay on their team/)).toBeTruthy();
   });
+
+  it('are not announced as something to pick up', async () => {
+    await open();
+    const captain = screen.getByRole('button', { name: 'Cap, captain' });
+    expect(captain.getAttribute('aria-roledescription')).toBeNull();
+    expect(captain.getAttribute('aria-describedby')).toBeNull();
+    const player = screen.getByRole('button', { name: 'Bob' });
+    expect(player.getAttribute('aria-describedby')).not.toBeNull();
+  });
 });
