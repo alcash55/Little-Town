@@ -226,6 +226,48 @@ describe("ingestMessage — imgur link ingestion", () => {
     expect(uploadMock).not.toHaveBeenCalled();
   });
 
+  test("a retry after the upload succeeded but the insert failed still creates the submission", async () => {
+    // First pass: the file reaches storage, then the row insert fails (DB
+    // blip). The next startup backfill re-scans the message, finds no row, and
+    // uploads the same deterministic path again. Storage answers 409 "already
+    // exists"; that must not stop the row from being created, or the
+    // screenshot is stranded in the bucket and never reaches the review queue.
+    const message = makeMessage({
+      id: "msg-retry",
+      attachments: [
+        {
+          id: "att-retry",
+          name: "drop.png",
+          url: "https://cdn.example.com/attachment.png",
+          contentType: "image/png",
+        },
+      ],
+    });
+
+    insertPendingSubmissionMock.mockImplementationOnce(async () => {
+      throw new Error("connection reset");
+    });
+    await ingestMessage(message);
+    expect(insertPendingSubmissionMock).toHaveBeenCalledTimes(1);
+
+    uploadMock.mockImplementationOnce(async () => ({
+      error: {
+        message: "The resource already exists",
+        statusCode: "409",
+        error: "Duplicate",
+      },
+    }));
+    await ingestMessage(message);
+
+    expect(insertPendingSubmissionMock).toHaveBeenCalledTimes(2);
+    const retry = insertPendingSubmissionMock.mock.calls[1][0] as {
+      discordMessageId: string;
+      imagePath: string;
+    };
+    expect(retry.discordMessageId).toBe("msg-retry");
+    expect(retry.imagePath).toBe("bingo-1/msg-retry-drop.png");
+  });
+
   test("a failed link download does not block a later attachment on the same message", async () => {
     globalThis.fetch = mock((input: RequestInfo | URL) => {
       const url = typeof input === "string" ? input : input.toString();
