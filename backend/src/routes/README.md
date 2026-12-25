@@ -21,7 +21,7 @@ Admin-only routes at `/api/admin`. All routes require `protect` + `authorize("ad
 - `PUT /bingo/:id` — update a bingo by ID
 - `POST /bingo/details` — create a bingo from the frontend BingoDetails form
 - `GET /bingo/details` — get the current active or draft bingo
-- `POST /bingo/board` — save the tile board for the active bingo. Every tile needs `points` of 1 or more; a blank or 0 answers 400
+- `POST /bingo/board` — save the tile board for the active bingo. Every tile needs `points` of 0 or more; a blank answers 400
 - `PUT /bingo/board` — replace the tile board for the active bingo
 - `GET /bingo/board` — get the current tile board
 - `GET /bingo/screenshots/pending` — pending Discord screenshot submissions with signed image URLs

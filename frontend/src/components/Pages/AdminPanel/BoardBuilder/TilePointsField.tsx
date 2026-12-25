@@ -25,8 +25,8 @@ export function TilePointsField({ id, label, value, onChange }: Props): ReactEle
       value={value ?? ''}
       onChange={(e) => onChange(parsePoints(e.target.value))}
       error={invalid}
-      helperText={invalid ? 'Enter a whole number of 1 or more.' : undefined}
-      slotProps={{ htmlInput: { min: 1, step: 1 } }}
+      helperText={invalid ? 'Enter a whole number of 0 or more.' : undefined}
+      slotProps={{ htmlInput: { min: 0, step: 1 } }}
     />
   );
 }

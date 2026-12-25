@@ -140,7 +140,7 @@ export const bingoUpdateSchema = z.object({
 
 const boardTileTypes = ["Kill Count", "Experience", "Drops"] as const;
 
-const pointsMessage = "Every tile needs points: a whole number of 1 or more";
+const pointsMessage = "Every tile needs points: a whole number of 0 or more";
 
 export const boardTileSchema = z
   .object({
@@ -149,7 +149,7 @@ export const boardTileSchema = z
       .string()
       .min(1, "Tile task is required")
       .max(100, "Tile task must be 100 characters or fewer"),
-    points: z.number(pointsMessage).int(pointsMessage).min(1, pointsMessage),
+    points: z.number(pointsMessage).int(pointsMessage).min(0, pointsMessage),
     killCount: z.number().optional(),
     experience: z.number().optional(),
     dropsAmount: z.number().optional(),

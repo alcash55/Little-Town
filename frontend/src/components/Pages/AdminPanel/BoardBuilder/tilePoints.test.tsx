@@ -50,7 +50,26 @@ const errorOf = (field: HTMLElement) => {
     : undefined;
 };
 
-const message = 'Enter a whole number of 1 or more.';
+const pointsMessage = 'Enter a whole number of 0 or more.';
+const amountMessage = 'Enter a whole number of 1 or more.';
+
+const addButton = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Add Tile' });
+
+async function openEditDialog() {
+  fireEvent.click(screen.getByRole('button', { name: /edit/i }));
+  const dialog = within(await screen.findByRole('dialog'));
+  return { dialog, save: dialog.getByRole<HTMLButtonElement>('button', { name: 'Save' }) };
+}
+
+async function saveBoard(expected: object[]): Promise<void> {
+  fireEvent.click(screen.getByRole('button', { name: 'Update Board' }));
+  await waitFor(() =>
+    expect(vi.mocked(fetchWithAuth)).toHaveBeenCalledWith(
+      expect.stringContaining('/bingo/board'),
+      expect.objectContaining({ body: JSON.stringify(expected) }),
+    ),
+  );
+}
 
 it('shows an error when the points for a new tile are cleared', async () => {
   await renderBuilder();
@@ -62,38 +81,34 @@ it('shows an error when the points for a new tile are cleared', async () => {
   type(points, '5');
   type(points, '');
   expect(points.value).toBe('');
-  expect(errorOf(points)).toBe(message);
-  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Add Tile' }).disabled).toBe(true);
+  expect(errorOf(points)).toBe(pointsMessage);
+  expect(addButton().disabled).toBe(true);
+
+  // A free space is worth nothing, so a typed 0 is fine.
+  type(points, '0');
+  expect(errorOf(points)).toBeUndefined();
+  expect(addButton().disabled).toBe(false);
 
   // Clearing the form starts over, so there is nothing to complain about yet.
   fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
   expect(errorOf(points)).toBeUndefined();
 });
 
-it('does not save an edited tile while its points are blank or 0', async () => {
+it('saves an edited tile worth 0 points but not one with blank points', async () => {
   await renderBuilder();
-  fireEvent.click(screen.getByRole('button', { name: /edit/i }));
-  const dialog = within(await screen.findByRole('dialog'));
+  const { dialog, save } = await openEditDialog();
   const points = dialog.getByRole<HTMLInputElement>('spinbutton', { name: /Points/ });
-  const save = dialog.getByRole<HTMLButtonElement>('button', { name: 'Save' });
 
-  for (const value of ['', '0', '1.5']) {
+  for (const value of ['', '-1', '1.5']) {
     type(points, value);
     expect(points.value).toBe(value);
-    expect(errorOf(points)).toBe(message);
+    expect(errorOf(points)).toBe(pointsMessage);
     expect(save.disabled).toBe(true);
   }
 
-  type(points, '7');
+  type(points, '0');
   expect(errorOf(points)).toBeUndefined();
   fireEvent.click(save);
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-
-  fireEvent.click(screen.getByRole('button', { name: 'Update Board' }));
-  await waitFor(() =>
-    expect(vi.mocked(fetchWithAuth)).toHaveBeenCalledWith(
-      expect.stringContaining('/bingo/board'),
-      expect.objectContaining({ body: JSON.stringify([{ ...zulrah, points: 7 }]) }),
-    ),
-  );
+  await saveBoard([{ ...zulrah, points: 0 }]);
 });

@@ -8,7 +8,7 @@ export type PointsInput = number | null | undefined;
 
 /** The API refuses anything else too (boardTileSchema in backend/src/lib/validation.ts). */
 export function isValidPoints(points: PointsInput): points is number {
-  return Number.isInteger(points) && Number(points) >= 1;
+  return Number.isInteger(points) && Number(points) >= 0;
 }
 
 export type EditingTile = {

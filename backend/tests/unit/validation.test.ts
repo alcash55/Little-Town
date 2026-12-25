@@ -146,17 +146,24 @@ describe("boardTileSchema", () => {
     }
   });
 
-  test.each([undefined, null, "", 0, -5, 1.5])(
+  test.each([undefined, null, "", -5, 1.5])(
     "rejects points of %p and says what is needed",
     (points) => {
       const result = boardTilesSchema.safeParse([
         { type: "Drops", task: "Twisted bow", points },
       ]);
       expect(result.error?.issues[0].message).toBe(
-        "Every tile needs points: a whole number of 1 or more"
+        "Every tile needs points: a whole number of 0 or more"
       );
     }
   );
+
+  test("accepts a free space worth 0 points", () => {
+    const result = boardTilesSchema.safeParse([
+      { type: "Drops", task: "Free space", points: 0, dropsAmount: 1 },
+    ]);
+    expect(result.success).toBe(true);
+  });
 
   test("boardTilesSchema validates an array of tiles", () => {
     const result = boardTilesSchema.safeParse([
