@@ -12,6 +12,8 @@ export interface DrafterBoardProps {
   teams: BingoTeam[];
   draftItems: DraftItems;
   setDraftItems: Dispatch<SetStateAction<DraftItems>>;
+  /** Last-saved layout, where a cancelled drag returns after a mid-drag reload. */
+  savedDraftItems: DraftItems;
   /** RSNs with no rsn_claims row yet (admin-entered, not self-claimed). */
   unclaimedRsnSet: Set<string>;
 }
@@ -31,8 +33,8 @@ const overlaySx = {
 };
 
 export function DrafterBoard(props: DrafterBoardProps): ReactElement {
-  const { teams, draftItems, setDraftItems, unclaimedRsnSet } = props;
-  const dnd = useDrafterDnd(draftItems, setDraftItems);
+  const { teams, draftItems, unclaimedRsnSet } = props;
+  const dnd = useDrafterDnd(props);
   const pool = draftItems['pool'] ?? [];
 
   return (

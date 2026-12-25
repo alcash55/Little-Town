@@ -96,6 +96,7 @@ export function DrafterTab(props: DrafterTabProps): ReactElement {
         teams={teams}
         draftItems={props.draftItems}
         setDraftItems={props.setDraftItems}
+        savedDraftItems={props.savedDraftItems}
         unclaimedRsnSet={props.unclaimedRsnSet}
       />
       <DrafterActions
