@@ -4,6 +4,7 @@ import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import CheckIcon from '@mui/icons-material/Check';
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutlineOutlined';
 import { appColors } from '../../../../layout/Theme';
+import { CopyStatus } from '../../../CopyStatus';
 
 const COPY_CONFIRM_MS = 1800;
 
@@ -69,17 +70,22 @@ function ActiveCopyButton({ url, label }: { url: string; label: string }): React
 
   const state: CopyState = copyError ? 'failed' : copied ? 'copied' : 'idle';
 
+  const announcement = { idle: '', copied: `Copied ${label} to clipboard`, failed: 'Copy failed' };
+
   return (
-    <Tooltip title={copyTitle(label, state)}>
-      <IconButton
-        size="small"
-        onClick={handleCopy}
-        aria-label={`Copy ${label} to clipboard`}
-        sx={{ color: copyColor(state) }}
-      >
-        <CopyIcon state={state} />
-      </IconButton>
-    </Tooltip>
+    <>
+      <Tooltip title={copyTitle(label, state)}>
+        <IconButton
+          size="small"
+          onClick={handleCopy}
+          aria-label={`Copy ${label} to clipboard`}
+          sx={{ color: copyColor(state) }}
+        >
+          <CopyIcon state={state} />
+        </IconButton>
+      </Tooltip>
+      <CopyStatus message={announcement[state]} />
+    </>
   );
 }
 
