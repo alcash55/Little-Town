@@ -98,6 +98,11 @@ describe('classifyClaimStatus', () => {
     expect(classifyClaimStatus(409, 'RSN_TAKEN')).toBe('taken');
   });
 
+  it('maps a name another player holds in this bingo to taken, not to an outage', () => {
+    expect(classifyClaimStatus(409, 'MAIN_IS_A_SIDE_ACCOUNT')).toBe('taken');
+    expect(classifyClaimStatus(409, 'MAIN_IS_REGISTERED')).toBe('taken');
+  });
+
   it('treats a 422 without the expected code as down, not invalid', () => {
     expect(classifyClaimStatus(422, 'SOMETHING_ELSE')).toBe('down');
     expect(classifyClaimStatus(422, undefined)).toBe('down');

@@ -7,8 +7,9 @@ import { canonicalizeRsn, normalizeRsn, isPlausibleRsn } from "../lib/rsn.js";
 import { hiscores } from "../services/hiscores.js";
 import { getActiveBingo } from "../db/bingos.js";
 import {
+  assertNotSideAccount,
+  findBingoPlayerByName,
   registerBingoPlayer,
-  getBingoPlayer,
   savePlayerSnapshot,
 } from "../db/players.js";
 import {
@@ -75,9 +76,9 @@ router.get(
 //   4. Persist the account link even without a bingo. A 200 means the RSN
 //      is linked; tracked indicates whether an event pool entry also exists.
 //   5. When a draft/active bingo exists, create-or-find the bingo_players
-//      pool row (case-insensitively — rsn
-//      is citext, see 20260910000000 — so an admin-pre-registered "zezima"
-//      gets LINKED rather than duplicated by a user who types "Zezima")
+//      pool row (in any capitalization or spacing, so an
+//      admin-pre-registered "zezima" gets LINKED rather than duplicated by
+//      a user who types "Zezima")
 //      with no team assigned.
 // -------------------------------------------------------
 router.post(
@@ -143,11 +144,14 @@ router.post(
       );
     }
 
+    // Checked before the link is saved, so a refused name is not left linked.
+    const bingo = await getActiveBingo();
+    if (bingo?.id) await assertNotSideAccount(bingo.id, canonical);
+
     await upsertRsnClaim(userId, canonical, rsnNormalized);
 
     // The account link outlives bingo events. Registration in the current
     // event is optional, so first-time clan setup can connect an RSN too.
-    const bingo = await getActiveBingo();
     if (!bingo?.id) {
       return res.status(200).json({
         rsn: canonical,
@@ -156,7 +160,7 @@ router.post(
       });
     }
 
-    const existingPoolEntry = await getBingoPlayer(bingo.id, canonical);
+    const existingPoolEntry = await findBingoPlayerByName(bingo.id, canonical);
     const rsnForPool = existingPoolEntry?.rsn ?? canonical;
     const player = await registerBingoPlayer(
       bingo.id,

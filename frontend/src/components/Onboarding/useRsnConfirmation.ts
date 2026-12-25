@@ -55,12 +55,15 @@ export function filterAccountDerivedRsns(
   return candidates.filter((candidate) => !blocked.has(normalizeForComparison(candidate)));
 }
 
+/** The name belongs to another login, or to another player in this bingo. */
+const TAKEN_CODES = new Set(['RSN_TAKEN', 'MAIN_IS_A_SIDE_ACCOUNT', 'MAIN_IS_REGISTERED']);
+
 /**
  * Maps a `POST /api/onboarding/rsn` response onto the step's status enum,
  * per the frozen contract (TEAM-BRIEF.md "Frozen contract" section):
  *   - 200                              -> 'valid' (account link saved)
  *   - 422 { code: 'RSN_NOT_FOUND' }    -> 'invalid'
- *   - 409 { code: 'RSN_TAKEN' }        -> 'taken'
+ *   - 409 with a TAKEN_CODES code      -> 'taken'
  *   - anything else (network error,
  *     unmapped status/code, service
  *     down, or Track A not merged yet) -> 'down'
@@ -72,7 +75,7 @@ export function classifyClaimStatus(
 ): Exclude<RsnValidationStatus, 'idle' | 'validating' | 'soft-passed'> {
   if (httpStatus === 200) return 'valid';
   if (httpStatus === 422 && code === 'RSN_NOT_FOUND') return 'invalid';
-  if (httpStatus === 409 && code === 'RSN_TAKEN') return 'taken';
+  if (httpStatus === 409 && code && TAKEN_CODES.has(code)) return 'taken';
   return 'down';
 }
 

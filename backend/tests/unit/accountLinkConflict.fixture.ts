@@ -51,6 +51,36 @@ test("registering a main that is linked to someone else names that player", asyn
   });
 });
 
+test("linking a side account another player holds says who and to ask an admin", async () => {
+  refusal = {
+    code: "P0001",
+    message: "SIDE_ACCOUNT_IS_LINKED",
+    details: "Alice",
+  };
+  const error = await rejection(addSideAccount("player-1", "Iron Bob"));
+  expect(error).toBeInstanceOf(AppError);
+  expect(error).toMatchObject({
+    statusCode: 409,
+    message:
+      '"Iron Bob" is already linked as a side account of Alice in this bingo. An admin has to remove that link before another player can use it',
+  });
+});
+
+test("registering another spelling of a registered main names that main", async () => {
+  refusal = {
+    code: "P0001",
+    message: "MAIN_IS_REGISTERED",
+    details: "Iron Bob",
+  };
+  const error = await rejection(registerBingoPlayer("bingo-1", "iron_bob"));
+  expect(error).toBeInstanceOf(AppError);
+  expect(error).toMatchObject({
+    statusCode: 409,
+    message:
+      '"iron_bob" is already linked to the player Iron Bob in this bingo. An admin has to remove that player before it can join again',
+  });
+});
+
 test("any other database failure stays a server error", async () => {
   refusal = { code: "08006", message: "connection failure", details: "" };
   const error = await rejection(addSideAccount("player-1", "Alt"));
