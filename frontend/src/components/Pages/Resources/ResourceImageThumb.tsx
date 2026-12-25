@@ -20,7 +20,7 @@ export function ResourceImageThumb({
       {image.src ? (
         <Box
           component="img"
-          src={image.src}
+          src={image.thumbSrc ?? image.src}
           alt={image.alt}
           loading="lazy"
           sx={{ width: '100%', height: '100%', objectFit: 'cover' }}

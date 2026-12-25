@@ -5,6 +5,11 @@
  * a placeholder, never a broken <img>.
  *
  * Assets live under `src/assets/Images/resources/**` (R2.a).
+ *
+ * Each large image has a 240x240 WebP twin at `<category>/thumbs/<name>.webp`
+ * for the 96 px thumbnails. Full-size files are 50 to 200 kB each, and a phone
+ * on a slow link fetched about a dozen of them before the first thumbnail
+ * could paint.
  */
 
 // `?no-inline` keeps every image a separate file. Without it, Vite base64-inlines
@@ -34,4 +39,17 @@ for (const [path, url] of Object.entries(realImages)) {
 /** Returns a bundled URL for a resource image path, or undefined if missing. */
 export function resolveResourceImage(relativePath: string): string | undefined {
   return imageMap[relativePath];
+}
+
+/**
+ * Returns the thumbnail URL for a resource image path. Images small enough to
+ * need no thumbnail, and new images added without one, fall back to the full
+ * image, so a missing thumbnail costs bytes but never breaks the page.
+ */
+export function resolveResourceThumb(relativePath: string): string | undefined {
+  const slash = relativePath.lastIndexOf('/');
+  const dot = relativePath.lastIndexOf('.');
+  const stem = dot > slash ? relativePath.slice(0, dot) : relativePath;
+  const thumbPath = `${stem.slice(0, slash + 1)}thumbs/${stem.slice(slash + 1)}.webp`;
+  return imageMap[thumbPath] ?? imageMap[relativePath];
 }

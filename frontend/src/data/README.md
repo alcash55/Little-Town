@@ -70,6 +70,16 @@ imgur | sheet | wiki | other`.
    `png | jpg | jpeg | webp | gif` — no video/audio/zip in the bundle. If the
    source is a video, link out to YouTube/Streamable instead of embedding the
    file.
+   If the file is over 20 kB, also make its thumbnail. The 96 px thumbnails
+   load `<category-id>/thumbs/<name>.webp` instead of the full image, and a
+   test fails when one is missing. From the category folder:
+
+   ```sh
+   mkdir -p thumbs && ffmpeg -i NAME.jpg \
+     -vf "scale=240:240:force_original_aspect_ratio=increase,crop=240:240" \
+     -frames:v 1 -c:v libwebp -quality 75 thumbs/NAME.webp
+   ```
+
 2. Add an entry to the matching category → section (by `kind`) in
    `resources.json`. Give the item a unique `id` (prefix it with the category
    id, e.g. `tob-...`, to keep collisions unlikely).
