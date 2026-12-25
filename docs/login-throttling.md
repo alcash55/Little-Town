@@ -53,3 +53,39 @@ After rollout, verify an approved test account shares its budget across
 backend instances and can log in again after 15 minutes. Do not use a real
 member's account to exhaust the budget. Production acceptance and migration
 remain operator work.
+
+## Local acceptance
+
+Run on 2026-12-24 (UTC) against the local Supabase stack
+(`supabase_db_little_town_backend`, 127.0.0.1 only), with the migration
+applied. No hosted project, credential, or live API was involved.
+
+What ran: two separate backend processes on ports 8091 and 8092, serving the
+real per-IP limiter, auth router, and error handler
+(`backend/tests/integration/fixtures/loginServerWorker.ts`). `NODE_ENV` was
+`development`, with no `LOGIN_RATE_LIMIT_MAX_OVERRIDE`, so the limit was the
+production value of 10. Each attempt used a different client IP, so the
+per-process IP limiter never decided an outcome. One disposable account got
+10 wrong-password attempts, alternating between the two processes.
+
+Results:
+
+- The next correct-password login was refused with the generic `401` on both
+  processes. A second disposable account logged in with `200` on both.
+- Restarting both processes did not reset the budget. Correct credentials
+  were still refused, and the database counter and window start were
+  unchanged.
+- The window opened at 23:45:37 UTC. No row was edited. The first login after
+  it, 15 minutes 3 seconds in, returned `200` on one process, and `200` on
+  the other 0.2 seconds later. The counter restarted at 1 in a new window.
+- Both disposable accounts were deleted. The cascade left no counter rows.
+
+`loginAccountLimitProcesses.test.ts` keeps the cross-process half as a
+regression test, without the 15-minute wait. With the budget moved into
+process memory it fails, while the in-process tests in
+`loginAccountLimit.test.ts` still pass.
+
+Still needs production: the same check against the deployed Render instances
+with an approved disposable account, since local runs share one host and one
+clock with the database. The local run also did not time a refusal right up to
+the 15-minute mark. That edge is covered only by the backdated-window test.
