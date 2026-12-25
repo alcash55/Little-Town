@@ -1,8 +1,9 @@
 import type { ReactElement } from 'react';
 import { Stack } from '@mui/material';
+import { MIN_POINTS } from './boardTiles';
 import { TASK_FIELDS } from './taskFieldConfig';
 import { TileFormActions } from './TileFormActions';
-import { TilePointsField } from './TilePointsField';
+import { TileNumberField } from './TileNumberField';
 import { TileTaskAutocomplete } from './TileTaskAutocomplete';
 import { TileTypeSelect } from './TileTypeSelect';
 import { TileValueField } from './TileValueField';
@@ -34,9 +35,10 @@ export function TileFormPanel({ b }: { b: BoardBuilderState }): ReactElement {
         loading={b.loading}
       />
 
-      <TilePointsField
+      <TileNumberField
         id="tile-points"
         label="Tile Points"
+        min={MIN_POINTS}
         value={b.tilePoints}
         onChange={b.setTilePoints}
       />

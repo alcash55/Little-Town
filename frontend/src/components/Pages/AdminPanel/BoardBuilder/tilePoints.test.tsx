@@ -8,15 +8,17 @@ import BoardBuilder from './BoardBuilder';
 vi.mock('../../../../utils/fetchWithAuth', () => ({ fetchWithAuth: vi.fn() }));
 
 const zulrah = { type: 'Kill Count', task: 'Zulrah', points: 10, killCount: 5 };
-const bodies: Array<[path: string, body: object]> = [
-  ['/bingo/details', { data: { id: 'event', boardSize: 1 } }],
-  ['/bingo/board', { data: [zulrah] }],
-];
+let board: object[];
 
 beforeEach(() => {
+  board = [zulrah];
   localStorage.clear();
   sessionStorage.setItem('osrs:items', '[]');
   vi.mocked(fetchWithAuth).mockImplementation(async (url: string) => {
+    const bodies: Array<[path: string, body: object]> = [
+      ['/bingo/details', { data: { id: 'event', boardSize: 1 } }],
+      ['/bingo/board', { data: board }],
+    ];
     const [, body] = bodies.find(([path]) => url.includes(path)) ?? ['', []];
     return new Response(JSON.stringify(body), {
       headers: { 'content-type': 'application/json' },
@@ -40,8 +42,7 @@ async function renderBuilder(): Promise<void> {
   await screen.findByText('1 / 1 tiles added');
 }
 
-const type = (field: HTMLElement, value: string) =>
-  fireEvent.change(field, { target: { value } });
+const type = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } });
 
 const errorOf = (field: HTMLElement) => {
   const id = field.getAttribute('aria-describedby');
@@ -111,4 +112,68 @@ it('saves an edited tile worth 0 points but not one with blank points', async ()
   fireEvent.click(save);
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   await saveBoard([{ ...zulrah, points: 0 }]);
+});
+
+const tileKinds = [
+  {
+    type: 'Kill Count',
+    field: 'killCount',
+    task: /Boss|Activity|Kill/,
+    newLabel: /Number of Kills/,
+    editLabel: /Kill Count/,
+  },
+  {
+    type: 'Experience',
+    field: 'experience',
+    task: /Skill/,
+    newLabel: /Total Experience/,
+    editLabel: /Experience/,
+  },
+  {
+    type: 'Drops',
+    field: 'dropsAmount',
+    task: /Item|Drop/,
+    newLabel: /How many drops/,
+    editLabel: /Drops Amount/,
+  },
+];
+
+it.each(tileKinds)('asks for the amount of a new $type tile again once cleared', async (kind) => {
+  await renderBuilder();
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: /Type/ }));
+  fireEvent.click(await screen.findByRole('option', { name: kind.type }));
+  type(screen.getByRole('combobox', { name: kind.task }), 'Vorkath');
+  type(screen.getByRole('spinbutton', { name: /Tile Points/ }), '5');
+  const amount = screen.getByRole<HTMLInputElement>('spinbutton', { name: kind.newLabel });
+  expect(errorOf(amount)).toBeUndefined();
+  type(amount, '5');
+  expect(addButton().disabled).toBe(false);
+
+  for (const value of ['', '0', '-1', '1.5']) {
+    type(amount, value);
+    expect(amount.value).toBe(value);
+    expect(errorOf(amount)).toBe(amountMessage);
+    expect(addButton().disabled).toBe(true);
+  }
+});
+
+it.each(tileKinds)('does not save an edited $type tile without its amount', async (kind) => {
+  const saved = { type: kind.type, task: 'Zulrah', points: 10, [kind.field]: 5, note: 'keep' };
+  board = [saved];
+  await renderBuilder();
+  const { dialog, save } = await openEditDialog();
+  const amount = dialog.getByRole<HTMLInputElement>('spinbutton', { name: kind.editLabel });
+
+  for (const value of ['', '0', '-1', '1.5']) {
+    type(amount, value);
+    expect(amount.value).toBe(value);
+    expect(errorOf(amount)).toBe(amountMessage);
+    expect(save.disabled).toBe(true);
+  }
+
+  type(amount, '7');
+  expect(errorOf(amount)).toBeUndefined();
+  fireEvent.click(save);
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await saveBoard([{ ...saved, [kind.field]: 7 }]);
 });

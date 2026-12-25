@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material';
-import { isValidPoints, type EditingTile, type TilePatch } from './boardTiles';
+import { applyEdit, type EditingTile, type TilePatch } from './boardTiles';
 import { EditTileFields } from './EditTileFields';
 import type { AutocompleteData } from './useAutocompleteData';
 
@@ -23,14 +23,7 @@ export function EditTileDialog({
     <Dialog open={!!editingTile} onClose={onCancel} maxWidth="xs" fullWidth>
       <DialogTitle>Edit Tile</DialogTitle>
       <DialogContent>
-        {editingTile && (
-          <EditTileFields
-            tile={editingTile.tile}
-            points={editingTile.points}
-            data={data}
-            onChange={onChange}
-          />
-        )}
+        {editingTile && <EditTileFields editing={editingTile} data={data} onChange={onChange} />}
       </DialogContent>
       <DialogActions>
         <Button onClick={onCancel} color="error">
@@ -40,7 +33,7 @@ export function EditTileDialog({
           onClick={onSave}
           color="success"
           variant="outlined"
-          disabled={!isValidPoints(editingTile?.points)}
+          disabled={!editingTile || !applyEdit(editingTile)}
         >
           Save
         </Button>

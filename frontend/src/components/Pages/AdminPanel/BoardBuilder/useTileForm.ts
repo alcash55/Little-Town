@@ -3,7 +3,7 @@ import {
   buildTile,
   DEFAULT_TILE_TYPE,
   TILE_TYPE_OPTIONS,
-  type PointsInput,
+  type NumberInput,
   type Tile,
   type TileTypeOption,
 } from './boardTiles';
@@ -14,14 +14,14 @@ export interface TileFormState {
   setTileType: (option: TileTypeOption) => void;
   tileTask: string;
   setTileTask: (task: string) => void;
-  tilePoints: PointsInput;
-  setTilePoints: (points: PointsInput) => void;
-  tileKillCount: number | undefined;
-  setTileKillCount: (count: number | undefined) => void;
-  tileExperience: number | undefined;
-  setTileExperience: (experience: number | undefined) => void;
-  tileDropsAmount: number | undefined;
-  setTileDropsAmount: (amount: number | undefined) => void;
+  tilePoints: NumberInput;
+  setTilePoints: (points: NumberInput) => void;
+  tileKillCount: NumberInput;
+  setTileKillCount: (count: NumberInput) => void;
+  tileExperience: NumberInput;
+  setTileExperience: (experience: NumberInput) => void;
+  tileDropsAmount: NumberInput;
+  setTileDropsAmount: (amount: NumberInput) => void;
   isTileValid: boolean;
   /** The tile the form currently describes, or null while it is incomplete. */
   currentTile: Tile | null;
@@ -32,10 +32,10 @@ export interface TileFormState {
 export function useTileForm(): TileFormState {
   const [tileType, setTileType] = useState<TileTypeOption>(DEFAULT_TILE_TYPE);
   const [tileTask, setTileTask] = useState('');
-  const [tilePoints, setTilePoints] = useState<PointsInput>();
-  const [tileKillCount, setTileKillCount] = useState<number | undefined>();
-  const [tileExperience, setTileExperience] = useState<number | undefined>();
-  const [tileDropsAmount, setTileDropsAmount] = useState<number | undefined>();
+  const [tilePoints, setTilePoints] = useState<NumberInput>();
+  const [tileKillCount, setTileKillCount] = useState<NumberInput>();
+  const [tileExperience, setTileExperience] = useState<NumberInput>();
+  const [tileDropsAmount, setTileDropsAmount] = useState<NumberInput>();
 
   const currentTile = buildTile({
     type: tileType.name,

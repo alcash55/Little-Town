@@ -1,5 +1,6 @@
 import { getDb } from "./client.js";
 import { AppError } from "../middleware/errorHandler.js";
+import { boardTileAmounts } from "../lib/validation.js";
 import {
   BingoConfig,
   BingoStatus,
@@ -231,8 +232,7 @@ export async function saveActiveBingoBoard(tiles: Tile[]): Promise<Tile[]> {
     // Strip the row id a previously-fetched board may carry — metadata stores
     // only the tile definition; ids are regenerated on insert.
     const { id: _id, ...tile } = tileWithId;
-    const targetValue =
-      tile.killCount ?? tile.experience ?? tile.dropsAmount ?? null;
+    const targetValue = tile[boardTileAmounts[tile.type].field];
 
     return {
       position: index,

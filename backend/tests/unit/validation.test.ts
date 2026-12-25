@@ -165,10 +165,32 @@ describe("boardTileSchema", () => {
     expect(result.success).toBe(true);
   });
 
+  // A target of 0 would complete the tile for every team at once.
+  test.each([
+    ["Kill Count", "killCount", "kill count"],
+    ["Experience", "experience", "XP"],
+    ["Drops", "dropsAmount", "drops amount"],
+  ])("a %s tile needs its own amount", (type, field, name) => {
+    const parse = (fields: object) =>
+      boardTilesSchema.safeParse([
+        { type, task: "Zulrah", points: 1, ...fields },
+      ]);
+    for (const amount of [undefined, null, "", 0, -5, 1.5]) {
+      expect({
+        amount,
+        error: parse({ [field]: amount }).error?.issues[0].message,
+      }).toEqual({
+        amount,
+        error: `Enter the ${name} for "Zulrah": a whole number of 1 or more`,
+      });
+    }
+    expect(parse({ [field]: 1 }).success).toBe(true);
+  });
+
   test("boardTilesSchema validates an array of tiles", () => {
     const result = boardTilesSchema.safeParse([
-      { type: "Kill Count", task: "Task 1", points: 1 },
-      { type: "Drops", task: "Task 2", points: 2 },
+      { type: "Kill Count", task: "Task 1", points: 1, killCount: 5 },
+      { type: "Drops", task: "Task 2", points: 2, dropsAmount: 1 },
     ]);
     expect(result.success).toBe(true);
   });
