@@ -560,6 +560,100 @@ describe.skipIf(!suite)(
   }
 );
 
+describe.skipIf(!suite)(
+  "WOM rename onto a respelling of a name the player already tracks",
+  () => {
+    // A rename that lands on another account of the same player under a
+    // different spelling would count those gains twice, so it is refused and
+    // the unresolved row stays for an admin.
+    async function setup(label: string) {
+      const bingo = await insertTestBingo(`test-rsn-dup-${uniqueSuffix()}`);
+      createdBingoIds.push(bingo.id);
+      const s = uniqueSuffix();
+      const mainRsn = `${label} Main ${s}`;
+      const sideRsn = `${label} Side ${s}`;
+      const otherSideRsn = `${label} Other ${s}`;
+      const player = await registerBingoPlayer(bingo.id, mainRsn);
+      const side = await addSideAccount(player.id, sideRsn);
+      const otherSide = await addSideAccount(player.id, otherSideRsn);
+      return { s, mainRsn, sideRsn, otherSideRsn, player, side, otherSide };
+    }
+
+    test("a side account renamed to a respelling of the main is refused", async () => {
+      const f = await setup("DupA");
+      const respelled = `dupa_main_${f.s}`;
+      womChangesByUsername.set(f.sideRsn.toLowerCase(), [
+        approvedChange(f.sideRsn, respelled, new Date().toISOString()),
+      ]);
+
+      const result = await checkSideAccountRsnChange(
+        { id: f.side.id, rsn: f.sideRsn },
+        false,
+        "cron"
+      );
+
+      expect(result.renamed).toBe(false);
+      expect(await sideAccountRsn(f.side.id)).toBe(f.sideRsn);
+      const row = await unresolvedRow("side_account_id", f.side.id);
+      expect(row).not.toBeNull();
+      expect(row!.resolution).toBeNull();
+    });
+
+    test("a side account renamed to a respelling of another side account is refused", async () => {
+      const f = await setup("DupB");
+      const respelled = `dupb-other-${f.s}`;
+      womChangesByUsername.set(f.sideRsn.toLowerCase(), [
+        approvedChange(f.sideRsn, respelled, new Date().toISOString()),
+      ]);
+
+      const result = await checkSideAccountRsnChange(
+        { id: f.side.id, rsn: f.sideRsn },
+        false,
+        "cron"
+      );
+
+      expect(result.renamed).toBe(false);
+      expect(await sideAccountRsn(f.side.id)).toBe(f.sideRsn);
+      expect(await unresolvedRow("side_account_id", f.side.id)).not.toBeNull();
+    });
+
+    test("a main renamed to a respelling of its side account is refused", async () => {
+      const f = await setup("DupC");
+      const respelled = `dupc_side_${f.s}`;
+      womChangesByUsername.set(f.mainRsn.toLowerCase(), [
+        approvedChange(f.mainRsn, respelled, new Date().toISOString()),
+      ]);
+
+      const result = await checkRsnChange(
+        { id: f.player.id, rsn: f.mainRsn },
+        false,
+        "cron"
+      );
+
+      expect(result.renamed).toBe(false);
+      expect(await playerRsn(f.player.id)).toBe(f.mainRsn);
+      expect(await unresolvedRow("player_id", f.player.id)).not.toBeNull();
+    });
+
+    test("a side account renamed to a respelling of its own old name still works", async () => {
+      const f = await setup("DupD");
+      const respelled = `dupd_side_${f.s}`;
+      womChangesByUsername.set(f.sideRsn.toLowerCase(), [
+        approvedChange(f.sideRsn, respelled, new Date().toISOString()),
+      ]);
+
+      const result = await checkSideAccountRsnChange(
+        { id: f.side.id, rsn: f.sideRsn },
+        false,
+        "cron"
+      );
+
+      expect(result.renamed).toBe(true);
+      expect(await sideAccountRsn(f.side.id)).toBe(respelled);
+    });
+  }
+);
+
 describe.skipIf(!(suite && hasPlayerIdColumn))(
   "getPlayerStats' rsnStale clears naturally after an auto-rename (verifies it still keys off unresolved rows)",
   () => {

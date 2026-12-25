@@ -539,6 +539,59 @@ export async function findDuplicateSideAccountReason(
 }
 
 /**
+ * Why renaming a main account or side account to `newRsn` would double count,
+ * or null when it is fine. Unlike a manual add, an exact match with another
+ * account is a collision here: addSideAccount can no-op on a repeat, but a
+ * rename cannot merge two rows. The account being renamed is left out of the
+ * comparison, so a respelling of its own name still goes through.
+ */
+export async function findRenameCollisionReason(
+  target: { kind: "player" | "side_account"; id: string },
+  newRsn: string
+): Promise<string | null> {
+  const db = getDb();
+  let playerId = target.id;
+  if (target.kind === "side_account") {
+    const { data, error } = await db
+      .from("bingo_player_side_accounts")
+      .select("player_id")
+      .eq("id", target.id)
+      .single();
+    if (error || !data)
+      throw new Error(
+        `Failed to load side account ${target.id}: ${error?.message}`
+      );
+    playerId = (data as { player_id: string }).player_id;
+  }
+
+  const [player, sideAccounts] = await Promise.all([
+    db.from("bingo_players").select("rsn").eq("id", playerId).single(),
+    getSideAccounts(playerId),
+  ]);
+  if (player.error || !player.data)
+    throw new Error(
+      `Failed to load player ${playerId}: ${player.error?.message}`
+    );
+
+  const key = sideAccountKey(newRsn);
+  if (
+    target.kind === "side_account" &&
+    sideAccountKey(player.data.rsn as string) === key
+  ) {
+    return `"${newRsn}" is this player's main account; its gains already count`;
+  }
+  const clash = sideAccounts.find(
+    (a) =>
+      !(target.kind === "side_account" && a.id === target.id) &&
+      sideAccountKey(a.rsn) === key
+  );
+  if (clash) {
+    return `"${clash.rsn}" is already tracked as a side account for this player`;
+  }
+  return null;
+}
+
+/**
  * Add a side account to a player. Returns the existing row if the RSN is already tracked.
  */
 export async function addSideAccount(
