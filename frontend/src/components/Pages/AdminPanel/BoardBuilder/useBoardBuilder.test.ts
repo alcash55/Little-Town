@@ -233,3 +233,23 @@ it('clears only its own draft after saving and uses update for subsequent saves'
   );
   expect(methods).toEqual(['POST', 'PUT']);
 });
+
+it('hides "Board created" once a later save fails', async () => {
+  installRouter();
+  const { result } = renderHook(() => useBoardBuilder());
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  await act(async () => {
+    await result.current.submitBoard();
+  });
+  expect(result.current.submitted).toBe(true);
+
+  mockedFetchWithAuth.mockResolvedValueOnce(
+    jsonResponse(500, { error: 'Database unavailable' }),
+  );
+  await act(async () => {
+    await result.current.submitBoard();
+  });
+
+  expect(result.current.submitError).toBe('Database unavailable (HTTP 500)');
+  expect(result.current.submitted).toBe(false);
+});
