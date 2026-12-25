@@ -216,7 +216,12 @@ export function resolveTileMetric(
   return null;
 }
 
-/** A single account's delta for a resolved metric. Missing start -> 0 (never negative). */
+/**
+ * A single account's delta for a resolved metric. Missing start -> 0 (never
+ * negative). The hiscores API reports -1 for a skill or boss the account has
+ * no ranked value in, so a -1 start is a baseline of 0, not a real value;
+ * subtracting it would add one to every account's first gains.
+ */
 function accountMetricDelta(
   account: AccountSnapshots,
   metric: ResolvedMetric
@@ -230,7 +235,7 @@ function accountMetricDelta(
     const startXp = account.start?.skills.find(
       (s) => normalizeTaskText(s.name) === metric.normalizedName
     )?.xp;
-    const delta = current.xp - (startXp ?? current.xp);
+    const delta = current.xp - Math.max(startXp ?? current.xp, 0);
     return delta > 0 ? delta : 0;
   }
   const current = account.current.activities.find(
@@ -240,7 +245,7 @@ function accountMetricDelta(
   const startKc = account.start?.activities.find(
     (a) => normalizeTaskText(a.name) === metric.normalizedName
   )?.kc;
-  const delta = current.kc - (startKc ?? current.kc);
+  const delta = current.kc - Math.max(startKc ?? current.kc, 0);
   return delta > 0 ? delta : 0;
 }
 

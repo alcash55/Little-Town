@@ -241,6 +241,23 @@ describe("playerMetricDelta / teamMetricDelta", () => {
     expect(playerMetricDelta(p, metric)).toBe(0);
   });
 
+  test("an unranked start (-1) counts as 0, not as a real value, so the first kills are not inflated by one", () => {
+    // The hiscores API reports -1 for a boss the account has no ranked kills in.
+    // Going from unranked to 3 kills is 3 kills, not 4.
+    const p = player("p1", "team-a", [account(-1, 3, "Zulrah")]);
+    expect(playerMetricDelta(p, metric)).toBe(3);
+
+    const skill = player("p2", "team-a", [account(-1, 500, "Attack", "skill")]);
+    expect(
+      playerMetricDelta(skill, { kind: "skill", normalizedName: "attack" })
+    ).toBe(500);
+  });
+
+  test("an unranked start and unranked current (-1 to -1) is no progress", () => {
+    const p = player("p1", "team-a", [account(-1, -1, "Zulrah")]);
+    expect(playerMetricDelta(p, metric)).toBe(0);
+  });
+
   test("missing current snapshot contributes 0", () => {
     const p = player("p1", "team-a", [account(10, null, "Zulrah")]);
     expect(playerMetricDelta(p, metric)).toBe(0);
