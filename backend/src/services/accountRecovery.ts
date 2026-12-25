@@ -34,6 +34,8 @@ export function configuredRecoveryDelivery(
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${secret}`,
+        // Cloudflare can block a library's default User-Agent on workers.dev.
+        "User-Agent": "clan-bingo-backend/1.0",
       },
       body: JSON.stringify(message),
     });

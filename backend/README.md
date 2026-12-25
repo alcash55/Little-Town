@@ -601,4 +601,5 @@ issue a single-use link for email-less accounts from User invites.
 Apply `20261023000000_account_recovery.sql` before backend rollout.
 Email delivery requires both `RECOVERY_DELIVERY_URL` and
 `RECOVERY_DELIVERY_SECRET`; leave them unset to disable sending.
-See [configuration, API limits, and acceptance](../docs/account-recovery.md).
+See [email setup](../docs/recovery-email-setup.md) and
+[configuration, API limits, and acceptance](../docs/account-recovery.md).

@@ -7,3 +7,7 @@
 # Cloudflare Pages build output for the Diamond Dogs frontend
 deploy/diamond-dogs/pages/dist/
 deploy/diamond-dogs/pages/.wrangler/
+
+# Local Wrangler state and secrets for the recovery email relay
+deploy/recovery-relay/.wrangler/
+deploy/recovery-relay/.dev.vars*
