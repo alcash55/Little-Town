@@ -104,6 +104,20 @@ describe.skipIf(!suite)("getTeamXpHistory", () => {
     teamB = await insertTestTeam(bingo.id, `TeamB ${uniqueSuffix()}`);
   });
 
+  test("an unranked start counts as zero xp", async () => {
+    const solo = await insertTestBingo(`test-xp-unranked-${uniqueSuffix()}`);
+    createdBingoIds.push(solo.id);
+    const team = await insertTestTeam(solo.id, `Unranked ${uniqueSuffix()}`);
+    const player = await insertTestPlayer(solo.id, team.id, `Unr${uniqueSuffix()}`);
+    await pushPoint(player, "start", -1, d1);
+    await pushPoint(player, "current", 500, d0);
+
+    const [result] = await getTeamXpHistory(solo.id, [
+      { id: team.id, name: team.name, sortOrder: 0 },
+    ]);
+    expect(result.series.map((p) => p.totalXpGained)).toEqual([0, 500]);
+  });
+
   test("sums per-player xp gained since each account's own start snapshot, bucketed daily", async () => {
     const p1 = await insertTestPlayer(
       bingo.id,

@@ -94,7 +94,11 @@ export async function getTeamXpHistory(
 
   if (historyError)
     throw new Error(`Failed to get hiscore history: ${historyError.message}`);
-  const rows = (history ?? []) as HistoryRow[];
+  // Hiscores report an unranked Overall as -1, which would chart as one extra XP gained.
+  const rows = ((history ?? []) as HistoryRow[]).map((row) => ({
+    ...row,
+    total_xp: Math.max(0, row.total_xp),
+  }));
 
   // Rule 1: baseline = earliest 'start' row's total_xp per player.
   const baselineByPlayer = new Map<string, number>();
