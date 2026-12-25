@@ -58,6 +58,7 @@ describe('drafter tab after a failed reload', () => {
     const server = await open();
     server.failTeamsGet = true;
     fireEvent.click(screen.getByRole('button', { name: 'Reset Teams' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Yes, reset teams' }));
 
     const retry = await screen.findByRole('button', { name: 'Retry' });
     expect(screen.getByText(/could not refresh the roster/i)).toBeTruthy();
@@ -79,6 +80,31 @@ describe('drafter tab before any bingo exists', () => {
     expect(await screen.findByText(/No bingo yet/)).toBeTruthy();
     expect(screen.queryByText(/could not refresh the roster/i)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+});
+
+describe('Reset Teams', () => {
+  const deletes = (): number =>
+    vi.mocked(fetchWithAuth).mock.calls.filter(([, init]) => init?.method === 'DELETE').length;
+
+  it('changes nothing until the admin confirms', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Teams' }));
+    await screen.findByRole('dialog', { name: 'Are you sure?' });
+    expect(deletes()).toBe(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(deletes()).toBe(0);
+  });
+
+  it('resets once after the admin confirms', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Teams' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Yes, reset teams' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(deletes()).toBe(1);
   });
 });
 

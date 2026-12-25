@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 import { Box, Button, CircularProgress } from '@mui/material';
+import { ResetTeamsButton } from './ResetTeamsButton';
 import { outlinedButtonSx } from './teamDrafterStyles';
 
 export interface DrafterActionsProps {
@@ -30,17 +31,7 @@ export function DrafterActions(props: DrafterActionsProps): ReactElement {
           {submitting ? 'Saving…' : props.submitTeamsLabel}
         </Button>
       )}
-      {anyTeamHasPlayers && (
-        <Button
-          variant="outlined"
-          color="error"
-          disabled={submitting}
-          onClick={resetDraft}
-          sx={buttonSx}
-        >
-          Reset Teams
-        </Button>
-      )}
+      {anyTeamHasPlayers && <ResetTeamsButton disabled={submitting} onReset={resetDraft} />}
     </Box>
   );
 }
