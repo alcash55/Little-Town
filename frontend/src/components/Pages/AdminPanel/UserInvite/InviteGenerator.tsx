@@ -38,7 +38,6 @@ function GenerateButton({ generating, onClick }: GenerateButtonProps): ReactElem
       }
       sx={{
         bgcolor: appColors.accent,
-        color: appColors.textPrimary,
         '&:hover': { bgcolor: appColors.accent, opacity: 0.85 },
         alignSelf: { xs: 'flex-start', sm: 'center' },
       }}
