@@ -40,6 +40,7 @@ export function MobilePlayerPanel({
   return (
     <Accordion
       disableGutters
+      slotProps={{ heading: { component: 'h2' } }}
       sx={{
         width: '100%',
         bgcolor: 'background.paper',

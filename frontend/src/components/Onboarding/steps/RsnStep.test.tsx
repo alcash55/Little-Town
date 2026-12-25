@@ -78,6 +78,12 @@ afterEach(() => {
 });
 
 describe('RsnStep (issue #49)', () => {
+  // WCAG 1.3.1: the wizard dialog title is an h2, so the step title is h3.
+  it('renders its title as an h3', () => {
+    renderStep(makeProfile(), makeRsn());
+    expect(screen.getByRole('heading', { name: 'Confirm your RuneScape name' }).tagName).toBe('H3');
+  });
+
   it('shows account connection success without event or player-pool instructions', () => {
     renderStep(
       makeProfile({ teamId: null, rsns: [] }),

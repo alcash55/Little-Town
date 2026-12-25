@@ -6,7 +6,7 @@ import { appColors } from '../../../layout/Theme';
 const WelcomeStep = (): React.JSX.Element => (
   <Stack spacing={2} sx={{ alignItems: 'center', textAlign: 'center', py: 2 }}>
     <EmojiEventsIcon sx={{ fontSize: 48, color: appColors.accent }} />
-    <Typography variant="h6" sx={{ color: appColors.textPrimary }}>
+    <Typography variant="h6" component="h3" sx={{ color: appColors.textPrimary }}>
       What is {clan.name} Bingo?
     </Typography>
     <Typography variant="body2" sx={{ color: appColors.textSecondary, maxWidth: 420 }}>

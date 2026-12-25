@@ -33,7 +33,7 @@ export function TimeRemainingCard({ endDate, isComplete }: TimeRemainingCardProp
       <CardContent>
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 2 }}>
           <AccessTimeIcon sx={{ color: appColors.accent }} />
-          <Typography variant="h3" sx={{ fontSize: 18 }}>
+          <Typography variant="h3" component="h2" sx={{ fontSize: 18 }}>
             Time Remaining
           </Typography>
         </Stack>

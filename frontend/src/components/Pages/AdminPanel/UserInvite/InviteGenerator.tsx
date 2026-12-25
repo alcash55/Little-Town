@@ -61,7 +61,7 @@ const InviteGenerator = ({
   return (
     <Card sx={{ width: '100%' }}>
       <CardContent sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-        <Typography variant="h3" sx={{ fontSize: 18, color: appColors.textPrimary }}>
+        <Typography variant="h3" component="h2" sx={{ fontSize: 18, color: appColors.textPrimary }}>
           Generate an invite link
         </Typography>
 

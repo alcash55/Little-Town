@@ -1,6 +1,7 @@
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
-import { Chip, Stack, TableCell, TableRow, Tooltip, Typography } from '@mui/material';
+import { Box, Chip, Stack, TableCell, TableRow, Tooltip, Typography } from '@mui/material';
 import type { ReactElement } from 'react';
+import { appColors } from '../../../../layout/Theme';
 import type { PlayerStat } from './bingoOverviewTypes';
 import { formatDateTime } from './formatDateTime';
 import { valueOrFallback } from './valueOrFallback';
@@ -8,15 +9,29 @@ import { valueOrFallback } from './valueOrFallback';
 function StaleRsnFlag({ staleSince }: { staleSince: string | null }): ReactElement {
   const verified = staleSince ? ` — last verified on ${formatDateTime(staleSince)}` : '';
   return (
+    // The span takes focus because an svg cannot, and MUI opens a tooltip on
+    // focus only for a focusable child. describeChild turns the date detail
+    // into a description, since a name alone would drop it.
     <Tooltip
+      describeChild
       title={`RSN may have changed${verified}. A hiscore lookup for this name recently failed.`}
       arrow
     >
-      <WarningAmberIcon
-        fontSize="small"
-        sx={{ color: 'warning.main' }}
+      <Box
+        component="span"
+        role="img"
         aria-label="RSN may have changed"
-      />
+        tabIndex={0}
+        sx={{
+          display: 'inline-flex',
+          p: '2px',
+          borderRadius: 0.5,
+          outline: 'none',
+          '&:focus-visible': { boxShadow: `0 0 0 2px ${appColors.accent}` },
+        }}
+      >
+        <WarningAmberIcon fontSize="small" aria-hidden sx={{ color: 'warning.main' }} />
+      </Box>
     </Tooltip>
   );
 }

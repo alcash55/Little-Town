@@ -27,6 +27,7 @@ export function StatTile({ icon, label, value, sub }: StatTileProps): ReactEleme
         </Stack>
         <Typography
           variant="h5"
+          component="p"
           sx={{
             fontFamily: "'DM Sans', sans-serif",
             fontVariantNumeric: 'tabular-nums',
