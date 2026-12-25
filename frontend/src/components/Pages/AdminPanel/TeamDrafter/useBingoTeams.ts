@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchWithAuth } from '../../../../utils/fetchWithAuth';
 import { describeApiError } from '../../../../utils/apiError';
 import { adminUrl, errorText } from './drafterApi';
@@ -36,6 +36,11 @@ export interface BingoTeamsState {
   // PageLayout's permission-denied state instead of an empty drafter (same
   // pattern as BingoDetails/BoardBuilder/BingoOverview).
   permissionDenied: boolean;
+  /**
+   * Fetches the team list again, so a team another admin deleted or added
+   * shows up. Resolves to the new list, or to the current one when the fetch fails.
+   */
+  reloadTeams: () => Promise<BingoTeam[]>;
 }
 
 /**
@@ -48,11 +53,13 @@ export function useBingoTeams(onLoaded: (teams: BingoTeam[]) => Promise<void>): 
   const [loadingBingo, setLoadingBingo] = useState(true);
   const [bingoError, setBingoError] = useState<string | null>(null);
   const [permissionDenied, setPermissionDenied] = useState(false);
+  const latestTeams = useRef<BingoTeam[]>([]);
 
   const apply = useCallback(
     (outcome: BingoOutcome) => {
       if (outcome.kind === 'loaded') {
         setPermissionDenied(false);
+        latestTeams.current = outcome.teams;
         setTeams(outcome.teams);
       }
       if (outcome.kind === 'denied') setPermissionDenied(true);
@@ -67,5 +74,13 @@ export function useBingoTeams(onLoaded: (teams: BingoTeam[]) => Promise<void>): 
     void fetchBingoTeams().then(apply);
   }, [apply]);
 
-  return { teams, loadingBingo, bingoError, permissionDenied };
+  const reloadTeams = useCallback(async (): Promise<BingoTeam[]> => {
+    const outcome = await fetchBingoTeams();
+    if (outcome.kind !== 'loaded') return latestTeams.current;
+    latestTeams.current = outcome.teams;
+    setTeams(outcome.teams);
+    return outcome.teams;
+  }, []);
+
+  return { teams, loadingBingo, bingoError, permissionDenied, reloadTeams };
 }

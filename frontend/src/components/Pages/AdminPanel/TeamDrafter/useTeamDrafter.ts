@@ -38,8 +38,13 @@ export function useTeamDrafter(): TeamDrafterState {
   const board = useDraftBoard();
   const { loadPlayers, players, draftItems, savedDraftItems, teamsEverSubmitted } = board;
   const bingo = useBingoTeams(loadPlayers);
-  const { teams } = bingo;
-  const reloadPlayers = useCallback(() => loadPlayers(teams), [loadPlayers, teams]);
+  const { teams, reloadTeams } = bingo;
+  // Teams reload with the roster: a team another admin deleted would otherwise
+  // stay on the board, with its players, until the page is reloaded.
+  const reloadPlayers = useCallback(
+    async () => loadPlayers(await reloadTeams()),
+    [loadPlayers, reloadTeams],
+  );
 
   const { discardDrags, setSavedDraftItems, setTeamsEverSubmitted } = board;
   const onSubmitted = useCallback(
