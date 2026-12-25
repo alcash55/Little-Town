@@ -25,14 +25,12 @@ Development auth bypasses cannot issue these links.
 3. To deliver email, configure `RECOVERY_DELIVERY_URL` and
    `RECOVERY_DELIVERY_SECRET` on the backend. The URL must use HTTPS.
    Leave both unset to disable delivery. The public request response stays
-   identical while delivery is disabled. No mail service, account, DNS,
-   domain verification, or cookie domain cutover is enabled by this change.
-4. Deploy the backend and frontend after the migration. Supply an email
-   relay that implements the contract below, then complete manual acceptance.
-   The repository has no existing email transport. Provider configuration and
-   real inbox delivery remain operator work.
+   identical while delivery is disabled.
+4. Deploy the backend and frontend after the migration. Set up the email
+   relay with [password reset email setup](recovery-email-setup.md), then
+   complete manual acceptance.
 
-The relay receives an authenticated JSON POST:
+The relay in `deploy/recovery-relay` receives an authenticated JSON POST:
 
 ```text
 Authorization: Bearer <RECOVERY_DELIVERY_SECRET>

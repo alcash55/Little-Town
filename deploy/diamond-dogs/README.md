@@ -134,9 +134,9 @@ this service. `DISCORD_ENABLED=false` alone does not disable production
 intake if token/channel are later supplied; absence of those credentials
 is what keeps this initial deployment disconnected.
 
-Email delivery also remains disabled until an approved recovery relay is
-configured. The admin fallback and first-password link work without email.
-See [account recovery](../../docs/account-recovery.md).
+Email delivery also remains disabled until this clan has a sending domain and
+its own relay. The admin fallback and first-password link work without email.
+See [password reset email setup](../../docs/recovery-email-setup.md).
 
 ## Acceptance
 
