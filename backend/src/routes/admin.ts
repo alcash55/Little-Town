@@ -1153,7 +1153,28 @@ router.delete(
       ? req.params.sideAccountId[0]
       : req.params.sideAccountId;
 
-    await removeSideAccount(sideAccountId);
+    const rsn = Array.isArray(req.params.rsn)
+      ? req.params.rsn[0]
+      : req.params.rsn;
+
+    const bingo = await getActiveBingo();
+    if (!bingo?.id)
+      return res
+        .status(404)
+        .json({ success: false, error: "No active bingo found" });
+
+    const player = await getBingoPlayer(bingo.id, rsn);
+    if (!player)
+      return res
+        .status(404)
+        .json({ success: false, error: `Player "${rsn}" not found` });
+
+    if (!(await removeSideAccount(player.id, sideAccountId)))
+      return res.status(404).json({
+        success: false,
+        error: `Side account not found for player "${rsn}"`,
+      });
+
     res.status(200).json({ success: true, message: "Side account removed" });
   })
 );

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { getDb } from "./client.js";
 import { HiscoreData, SideAccount } from "../types/index.js";
 import { AppError } from "../middleware/errorHandler.js";
@@ -610,14 +611,25 @@ export async function updateSideAccountRsn(
 /**
  * Remove a side account by its ID.
  */
-export async function removeSideAccount(sideAccountId: string): Promise<void> {
+export async function removeSideAccount(
+  playerId: string,
+  sideAccountId: string
+): Promise<boolean> {
+  // Scoped to the owning player so an id from another player's roster entry
+  // cannot be deleted through this player's URL. A malformed id matches
+  // nothing instead of failing the uuid cast.
+  if (!z.guid().safeParse(sideAccountId).success) return false;
+
   const db = getDb();
-  const { error } = await db
+  const { data, error } = await db
     .from("bingo_player_side_accounts")
     .delete()
-    .eq("id", sideAccountId);
+    .eq("id", sideAccountId)
+    .eq("player_id", playerId)
+    .select("id");
 
   if (error) throw new Error(`Failed to remove side account: ${error.message}`);
+  return (data?.length ?? 0) > 0;
 }
 
 /**
