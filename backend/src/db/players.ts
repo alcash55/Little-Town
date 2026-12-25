@@ -196,6 +196,27 @@ export async function removeBingoPlayer(
 }
 
 /**
+ * Returns the first of `teamIds` that is not a team of `bingoId`, or null when
+ * all belong. bingo_players.team_id only references bingo_teams(id), so the
+ * database would accept a team from a different bingo.
+ */
+export async function findTeamOutsideBingo(
+  bingoId: string,
+  teamIds: string[]
+): Promise<string | null> {
+  if (!teamIds.length) return null;
+  const db = getDb();
+  const { data, error } = await db
+    .from("bingo_teams")
+    .select("id")
+    .eq("bingo_id", bingoId)
+    .in("id", teamIds);
+  if (error) throw new Error(`Failed to check teams: ${error.message}`);
+  const owned = new Set((data ?? []).map((t) => t.id as string));
+  return teamIds.find((id) => !owned.has(id)) ?? null;
+}
+
+/**
  * Update a player's team assignment.
  */
 export async function updatePlayerTeam(

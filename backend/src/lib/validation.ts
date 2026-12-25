@@ -88,12 +88,24 @@ export const boardTilesSchema = z.array(boardTileSchema);
 // Draft assignments (POST /bingo/draft)
 // -------------------------------------------------------
 
+// A malformed id would otherwise reach Postgres as a failed uuid cast and
+// surface as a 500; reject it here as a 400 instead.
+const teamIdMessage = "teamId must be a valid UUID";
+
 export const draftAssignmentsSchema = z.array(
   z.object({
     rsn: z.string().min(1, "RSN is required"),
-    teamId: z.string().nullable(),
+    teamId: z.guid(teamIdMessage).nullable(),
   })
 );
+
+export const teamAssignmentSchema = z.object({
+  teamId: z.guid(teamIdMessage).nullish(),
+});
+
+export const captainAssignmentSchema = z.object({
+  captainTeamId: z.guid("captainTeamId must be a valid UUID").nullish(),
+});
 
 // -------------------------------------------------------
 // Player registration (POST /bingo/players)

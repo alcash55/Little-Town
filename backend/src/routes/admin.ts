@@ -8,6 +8,8 @@ import {
   bingoUpdateSchema,
   boardTilesSchema,
   draftAssignmentsSchema,
+  teamAssignmentSchema,
+  captainAssignmentSchema,
   playerRegistrationSchema,
   sideAccountSchema,
   screenshotApprovalSchema,
@@ -51,6 +53,7 @@ import {
   getAllPlayerSnapshots,
   updatePlayerTeam,
   updatePlayerCaptain,
+  findTeamOutsideBingo,
   resetPlayerTeams,
   getSideAccounts,
   getAllSideAccounts,
@@ -923,6 +926,7 @@ router.put(
 router.patch(
   "/bingo/players/:rsn/captain",
   authorize("admin"),
+  validateBody(captainAssignmentSchema),
   asyncHandler(async (req: Request, res: Response) => {
     const rsn = Array.isArray(req.params.rsn)
       ? req.params.rsn[0]
@@ -948,6 +952,7 @@ router.patch(
 router.patch(
   "/bingo/players/:rsn/team",
   authorize("admin"),
+  validateBody(teamAssignmentSchema),
   asyncHandler(async (req: Request, res: Response) => {
     const rsn = Array.isArray(req.params.rsn)
       ? req.params.rsn[0]
@@ -959,6 +964,13 @@ router.patch(
       return res
         .status(404)
         .json({ success: false, error: "No active bingo found" });
+
+    if (teamId && (await findTeamOutsideBingo(bingo.id, [teamId]))) {
+      return res.status(400).json({
+        success: false,
+        error: "teamId must be a team in this bingo",
+      });
+    }
 
     const player = await updatePlayerTeam(bingo.id, rsn, teamId ?? null);
     res.status(200).json({ success: true, data: player });
@@ -981,6 +993,20 @@ router.post(
       return res
         .status(404)
         .json({ success: false, error: "No active bingo found" });
+
+    // Check every team before writing anything so a bad entry cannot leave
+    // the draft half applied.
+    const teamIds = [
+      ...new Set(
+        assignments.flatMap(({ teamId }) => (teamId ? [teamId] : []))
+      ),
+    ];
+    if (await findTeamOutsideBingo(bingo.id, teamIds)) {
+      return res.status(400).json({
+        success: false,
+        error: "Every teamId must be a team in this bingo",
+      });
+    }
 
     const results = await Promise.allSettled(
       assignments.map(({ rsn, teamId }) =>
