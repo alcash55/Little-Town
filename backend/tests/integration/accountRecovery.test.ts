@@ -316,6 +316,25 @@ describe("account recovery", () => {
       ).status
     ).toBe(400);
   });
+  test("admin fallback refuses another admin's account but allows the caller's own", async () => {
+    // Own admin caller per test so the per-user issuance limit is not shared.
+    const caller = await insertTestUser("admin", "RecoveryCaller");
+    const otherAdmin = await insertTestUser("admin", "RecoveryOther");
+    const plainUser = await insertTestUser("user", "RecoveryPlain");
+    users.push(caller, otherAdmin, plainUser);
+    const issue = (username: string) =>
+      jsonRequest(port, "POST", "/api/admin/users/recovery", {
+        token: signTestToken(caller),
+        body: { username, confirm: true },
+      });
+
+    const blocked = await issue(otherAdmin.username);
+    expect(blocked.status).toBe(403);
+    expect(blocked.body.code).toBe("RECOVERY_ADMIN_BLOCKED");
+    expect(blocked.body.data?.url).toBeUndefined();
+    expect((await issue(plainUser.username)).status).toBe(200);
+    expect((await issue(caller.username)).status).toBe(200);
+  });
   test("email sink receives private link; per-account cap persists across requests", async () => {
     const delivered: RecoveryMessage[] = [];
     for (let i = 0; i < 5; i++)

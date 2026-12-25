@@ -66,8 +66,11 @@ no live email is sent by tests or enabled by default.
   used and invalid for a bearer of the unguessable token only.
 - `POST /api/admin/users/recovery` with `{username,confirm:true}` returns a
   link once, to a real admin only, for an account without email. Ten attempts
-  per real admin per 15 minutes. The member's identity must be verified by
-  the admin through an established clan contact before issuing the link.
+  per real admin per 15 minutes. An admin cannot issue a link for another
+  admin's account (403, code `RECOVERY_ADMIN_BLOCKED`), the same rule as
+  impersonation. An admin may issue one for their own email-less account.
+  The member's identity must be verified by the admin through an established
+  clan contact before issuing the link.
 - Request, status, consume and admin responses use `Cache-Control: no-store`.
   Public APIs never return usable links. The reset token travels in a URL
   fragment and POST body, never a URL path/query. The page removes the

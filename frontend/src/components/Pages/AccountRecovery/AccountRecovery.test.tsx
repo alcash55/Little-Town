@@ -383,4 +383,24 @@ describe('account recovery states', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss private link' }));
     await waitFor(() => expect(screen.queryByLabelText('Private recovery link')).toBeNull());
   });
+  it('tells the admin why another admin account cannot get a recovery link', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            error: 'Cannot issue a recovery link for another admin',
+            code: 'RECOVERY_ADMIN_BLOCKED',
+          }),
+          { status: 403 },
+        ),
+      ),
+    );
+    render(<AccountRecoveryAdmin />);
+    fireEvent.change(screen.getByLabelText(/^Account username/), { target: { value: 'otheradmin' } });
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.submit(formOf(screen.getByRole('button', { name: 'Issue single-use recovery link' })));
+    await screen.findByText(/another admin/);
+    expect(screen.queryByText(/Sign in as a real admin/)).toBeNull();
+  });
 });

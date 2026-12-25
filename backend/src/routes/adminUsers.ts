@@ -1,5 +1,5 @@
 import { Router, Request, Response } from "express";
-import { asyncHandler } from "../middleware/errorHandler.js";
+import { AppError, asyncHandler } from "../middleware/errorHandler.js";
 import { protect, authorizeReal } from "../middleware/auth.js";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
@@ -46,6 +46,15 @@ adminUsersRoutes.post(
     if (!input.success) return res.status(400).json({ success: false, error: "Confirm the account username." });
     const user = await findUserByUsername(input.data.username);
     if (!user) return res.status(404).json({ success: false, error: "Account not found." });
+    // Same rule as impersonation: a link for another admin's account is a
+    // takeover path, so an admin may only reset their own.
+    if (user.role === "admin" && user.id !== req.realUser?.id) {
+      throw new AppError(
+        "Cannot issue a recovery link for another admin",
+        403,
+        "RECOVERY_ADMIN_BLOCKED"
+      );
+    }
     if (user.email) return res.status(400).json({ success: false, error: "This account has an email. Use email recovery." });
     const url = await issueRecovery(user.id);
     console.info("[recovery]", { action: "admin_link_issued", adminId: req.realUser?.id, userId: user.id });
