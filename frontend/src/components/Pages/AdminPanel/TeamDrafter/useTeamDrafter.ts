@@ -24,7 +24,13 @@ export type {
   SideAccount,
 } from './drafterTypes';
 
-export type TeamDrafterState = BingoTeamsState &
+interface ReloadState {
+  /** Refetches teams and players; the retry for a failed roster load. */
+  reloadPlayers: () => Promise<void>;
+}
+
+export type TeamDrafterState = ReloadState &
+  BingoTeamsState &
   DraftBoardState &
   DraftDerivedState &
   UnclaimedState &
@@ -73,6 +79,7 @@ export function useTeamDrafter(): TeamDrafterState {
   });
 
   return {
+    reloadPlayers,
     ...bingo,
     ...board,
     ...derived,
