@@ -123,7 +123,7 @@ describe('invite accept, accessibility', () => {
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe(
       'This invite has expired',
     );
-    expect(document.title).toBe('This invite has expired | Little Town');
+    await waitFor(() => expect(document.title).toBe('This invite has expired | Little Town'));
   });
 
   it('announces the invite check as a status and titles the page', async () => {
