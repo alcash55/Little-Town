@@ -17,6 +17,8 @@ describe('clan loading screen', () => {
     config.id = 'little-town';
     render(<LoadingContainer loading width={250} height={250} />);
     expect(screen.getByRole('img').getAttribute('src')).toContain('LittleTownAnimation');
+    const reduced = document.querySelector('source[media="(prefers-reduced-motion: reduce)"]');
+    expect(reduced?.getAttribute('srcset')).toContain('LittleTownStill');
     expect(screen.getByRole('status').getAttribute('aria-label')).toBe('Loading Little Town');
   });
 

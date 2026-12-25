@@ -1,6 +1,7 @@
 import React, { ReactNode } from 'react';
 import { Box, CircularProgress, Portal, Stack, Typography } from '@mui/material';
 import LittleTownAnimation from '../../assets/Images/LittleTownAnimation.webp';
+import LittleTownStill from '../../assets/Images/LittleTownStill.webp';
 import { clan } from '../../config/clan';
 import { darkTheme } from '../../layout/Theme';
 
@@ -11,12 +12,7 @@ interface Props {
   height: number;
 }
 
-export function LoadingContainer({
-  width,
-  height,
-  loading,
-  children,
-}: Props): React.JSX.Element {
+export function LoadingContainer({ width, height, loading, children }: Props): React.JSX.Element {
   if (loading) {
     return (
       <Portal>
@@ -38,13 +34,17 @@ export function LoadingContainer({
           }}
         >
           {clan.loadingAnimation === 'little-town' ? (
-            <img
-              src={LittleTownAnimation}
-              alt="Little Town loading animation"
-              height={320}
-              width={189}
-              style={{ objectFit: 'contain', maxWidth: '100%', width, height }}
-            />
+            <picture>
+              {/* CSS cannot pause an animated image, so reduced motion gets its first frame. */}
+              <source media="(prefers-reduced-motion: reduce)" srcSet={LittleTownStill} />
+              <img
+                src={LittleTownAnimation}
+                alt="Little Town loading animation"
+                height={320}
+                width={189}
+                style={{ objectFit: 'contain', maxWidth: '100%', width, height }}
+              />
+            </picture>
           ) : (
             <Stack spacing={2} sx={{ alignItems: 'center', maxWidth: '100%', p: 2 }}>
               <CircularProgress aria-hidden="true" />
