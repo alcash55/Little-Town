@@ -403,3 +403,67 @@ describe('useBingoDetails — saved banner', () => {
     expect(result.current.submitted).toBe(false);
   });
 });
+
+describe('useBingoDetails: saved banner and edits around a save', () => {
+  const existing = {
+    id: 'local-fixture',
+    name: 'Existing',
+    status: 'draft',
+    startDate: '2099-10-25T10:30:00.000Z',
+    endDate: '2099-11-02T18:45:00.000Z',
+    boardSize: 16,
+    numberOfTeams: 2,
+    teams: ['Red', 'Blue'],
+    tasks: [],
+  };
+
+  /** Serves `existing` once it is there, and holds every POST and PUT until `release` runs. */
+  function holdSaves(alreadyExists: boolean): { release: () => void } {
+    let exists = alreadyExists;
+    const gate = Promise.withResolvers<undefined>();
+    mockedFetchWithAuth.mockImplementation(async (_url, init) => {
+      if (init?.method === 'POST' || init?.method === 'PUT') {
+        await gate.promise;
+        exists = true;
+      }
+      return jsonResponse(200, { data: exists ? existing : null });
+    });
+    return { release: () => gate.resolve(undefined) };
+  }
+
+  it('hides the saved banner when the form is cleared', async () => {
+    holdSaves(true).release();
+    const { result } = renderHook(() => useBingoDetails());
+    await waitFor(() => expect(result.current.isBingo).toBe(true));
+    await act(() => result.current.handleSubmit());
+    expect(result.current.submitted).toBe(true);
+
+    act(() => result.current.clearBingo());
+
+    expect(result.current.bingoName).toBe('');
+    expect(result.current.submitted).toBe(false);
+  });
+
+  it.each([
+    ['an update', true],
+    ['a new bingo', false],
+  ])('keeps an edit made during %s and does not call it saved', async (_label, exists) => {
+    const saves = holdSaves(exists);
+    const { result } = renderHook(() => useBingoDetails());
+    await waitFor(() => expect(result.current.isBingo).toBe(exists));
+    act(() => result.current.setBingoName('First name'));
+    let saving = Promise.resolve();
+    act(() => {
+      saving = result.current.handleSubmit();
+    });
+    act(() => result.current.setBingoName('Typed during the save'));
+    await act(async () => {
+      saves.release();
+      await saving;
+    });
+
+    expect(result.current.bingoId).toBe('local-fixture');
+    expect(result.current.bingoName).toBe('Typed during the save');
+    expect(result.current.submitted).toBe(false);
+  });
+});

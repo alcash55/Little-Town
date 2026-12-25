@@ -99,10 +99,9 @@ export interface FormFields {
   minEndDate: Date;
 }
 
-export function useFormFields(onEdit: () => void): FormFields {
+export function useFormFields(): FormFields {
   const [form, setForm] = useState<FormValues>(EMPTY_FORM);
   const patch = (changes: Partial<FormValues>): void => {
-    onEdit();
     setForm((prev) => ({ ...prev, ...changes }));
   };
 
@@ -146,7 +145,7 @@ export function useFormFields(onEdit: () => void): FormFields {
     handleTeamNameChange,
     handleStartDateChange,
     handleEndDateChange: (date) => patch({ endDate: toIso(date) }),
-    clearBingo: () => setForm(EMPTY_FORM),
+    clearBingo: () => setForm({ ...EMPTY_FORM }),
     minStartDate,
     minEndDate,
   };
