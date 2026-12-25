@@ -67,9 +67,11 @@ export function useDraftSubmit(options: DraftSubmitOptions): DraftSubmitState {
   }, [draftItems, reloadPlayers, onSubmitted]);
 
   const resetDraft = useCallback(async (): Promise<void> => {
+    setSubmitError(null);
     const failure = await requestFailure(adminUrl('/bingo/draft'), { method: 'DELETE' });
     if (failure) {
       console.error('resetDraft failed', { error: failure });
+      setSubmitError('Could not reset the teams. Please try again.');
       return;
     }
     await reloadPlayers();

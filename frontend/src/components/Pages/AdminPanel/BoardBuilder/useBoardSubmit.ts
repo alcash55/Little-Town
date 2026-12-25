@@ -28,6 +28,9 @@ export function useBoardSubmit({
 
   const submitBoard = async (): Promise<void> => {
     setSubmitError(null);
+    // A new attempt supersedes the last result; otherwise a failed save shows
+    // under the previous save's success banner.
+    setSubmitted(false);
     try {
       const outcome = await sendBoard({ board, isExisting: isExistingBoard });
       if (!outcome.ok) {

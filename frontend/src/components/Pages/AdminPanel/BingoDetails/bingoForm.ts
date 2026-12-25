@@ -80,8 +80,10 @@ export function updatePayload(form: FormValues): Partial<BingoConfig> {
   };
 }
 
-const toIso = (date: Date | null): string =>
-  date && Number.isFinite(date.getTime()) ? date.toISOString() : '';
+/** Empty string for null and for the Invalid Date a picker reports mid-typing, which toISOString would throw on. */
+export function toIso(date: Date | null): string {
+  return date && Number.isFinite(date.getTime()) ? date.toISOString() : '';
+}
 
 export interface FormFields {
   form: FormValues;
@@ -114,7 +116,13 @@ export function useFormFields(): FormFields {
   );
 
   const handleTeamNameChange = (index: number, value: string): void => {
-    const updated = [...form.teamNames];
+    // Fill any skipped slots with '' so the array never has holes: validation
+    // (`every`, `map`) skips holes, so a hole reads as a name that was filled in
+    // and JSON.stringify sends it as null.
+    const updated = Array.from(
+      { length: Math.max(form.teamNames.length, index + 1) },
+      (_, i) => form.teamNames[i] ?? '',
+    );
     updated[index] = value;
     patch({ teamNames: updated });
   };

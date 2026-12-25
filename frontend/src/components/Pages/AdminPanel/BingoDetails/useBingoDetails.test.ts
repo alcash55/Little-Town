@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useBingoDetails } from './useBingoDetails';
+import { areTeamsValid, stepBlockMessage } from './bingoWizard';
 
 // Every request goes through fetchWithAuth — mocked so these tests never
 // touch the network (same convention as useScreenshotSubmission.test.ts /
@@ -319,5 +320,60 @@ describe('event date handling', () => {
         }),
       }),
     );
+  });
+});
+
+describe('useBingoDetails — team names filled out of order', () => {
+  it('does not treat a skipped team name as filled in', async () => {
+    mockedFetchWithAuth.mockResolvedValue(jsonResponse(404, { error: 'Not found' }));
+    const { result } = renderHook(() => useBingoDetails());
+    await waitFor(() => expect(result.current.isBingo).toBe(false));
+
+    act(() => result.current.setNumberOfTeams(3));
+    act(() => result.current.handleTeamNameChange(0, 'Red'));
+    act(() => result.current.handleTeamNameChange(2, 'Blue'));
+
+    const fields = {
+      bingoName: 'Winter',
+      startDate: '2099-01-01T00:00:00.000Z',
+      endDate: '2099-01-02T00:00:00.000Z',
+      numberOfTeams: result.current.numberOfTeams,
+      teamNames: result.current.teamNames,
+    };
+    expect(areTeamsValid(fields)).toBe(false);
+    expect(stepBlockMessage(2, fields)).toBe('Give every team a name before reviewing.');
+  });
+});
+
+describe('useBingoDetails — success banner after a later failed save', () => {
+  it('hides "saved" once a second save fails', async () => {
+    const existing = {
+      id: 'b1',
+      name: 'Existing',
+      status: 'draft',
+      startDate: '2099-01-01T00:00:00.000Z',
+      endDate: '2099-01-02T00:00:00.000Z',
+      boardSize: 16,
+      numberOfTeams: 2,
+      teams: ['Red', 'Blue'],
+      tasks: [],
+    };
+    let saves = 0;
+    mockedFetchWithAuth.mockImplementation(async (_url, init) => {
+      if (init?.method !== 'PUT') return jsonResponse(200, { data: existing });
+      saves += 1;
+      return saves === 1
+        ? jsonResponse(200, { data: {} })
+        : jsonResponse(500, { error: 'Database unavailable' });
+    });
+    const { result } = renderHook(() => useBingoDetails());
+    await waitFor(() => expect(result.current.isBingo).toBe(true));
+    await act(() => result.current.handleSubmit());
+    expect(result.current.submitted).toBe(true);
+
+    await act(() => result.current.handleSubmit());
+
+    expect(result.current.submitError).toBe('Database unavailable (HTTP 500)');
+    expect(result.current.submitted).toBe(false);
   });
 });

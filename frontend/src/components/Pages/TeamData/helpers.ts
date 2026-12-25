@@ -90,7 +90,8 @@ function getProgressCell(tile: TileInfo, val: number): TileCellData {
       detail: `${tile.task}: ${progressText} — target met`,
     };
   }
-  const pct = tile.target ? Math.min(100, Math.round((val / tile.target) * 100)) : null;
+  // Floor, not round: the target-met case returned above, so 100% here would be a lie.
+  const pct = tile.target ? Math.min(100, Math.floor((val / tile.target) * 100)) : null;
   return {
     state: 'inProgress',
     label: pct !== null ? `${progressText} · ${pct}%` : progressText,

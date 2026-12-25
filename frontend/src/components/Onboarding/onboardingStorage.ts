@@ -36,7 +36,16 @@ export function readRecord(key: string): OnboardingRecord | null {
   }
 }
 
-export function writeRecord(key: string, status: OnboardingStatus): void {
+/** Returns false when the browser refused the write. */
+export function writeRecord(key: string, status: OnboardingStatus): boolean {
   const record: OnboardingRecord = { status, at: new Date().toISOString() };
-  localStorage.setItem(key, JSON.stringify(record));
+  try {
+    localStorage.setItem(key, JSON.stringify(record));
+    return true;
+  } catch {
+    // Quota or blocked storage. The first-run wizard cannot be dismissed, so
+    // a throw here would trap the user behind it; they just see it again on
+    // the next visit, the same as readRecord treating a broken store as empty.
+    return false;
+  }
 }

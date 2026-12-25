@@ -1,7 +1,8 @@
 import { fetchWithAuth } from './fetchWithAuth';
 import { cachedFetch } from './cachedFetch';
+import { getApiOrigin } from './getApiOrigin';
 
-const BASEURL = import.meta.env.VITE_BASEURL ?? 'http://localhost:8081';
+const BASEURL = getApiOrigin();
 
 export function getActivities(): Promise<string[]> {
   return cachedFetch('osrs:activities', async () => {
