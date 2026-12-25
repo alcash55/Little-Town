@@ -48,6 +48,12 @@ function mapBingo(row: Record<string, any>): BingoConfig {
     createdBy: row.created_by ?? undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    ...(row.final_refresh_requested_at && {
+      finalRefresh: {
+        finished: Boolean(row.final_refresh_finished_at),
+        missing: row.final_refresh_missing ?? [],
+      },
+    }),
   };
 }
 

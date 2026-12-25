@@ -10,6 +10,7 @@ import {
   StaleRsnAlert,
   UnresolvableTilesAlert,
 } from './OverviewAlerts';
+import { FinalScoresAlert } from './FinalScoresAlert';
 import { overviewTotals } from './overviewTotals';
 
 interface OverviewBannersProps {
@@ -66,6 +67,7 @@ export function OverviewBanners({ bingo, state }: OverviewBannersProps): ReactEl
   return (
     <>
       <HistoryBanner bingo={bingo} state={state} />
+      {state.isComplete && bingo.finalRefresh && <FinalScoresAlert refresh={bingo.finalRefresh} />}
       <RefreshMessage state={state} />
       <EndedBanner state={state} />
       <DataBanners state={state} />

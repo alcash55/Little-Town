@@ -312,6 +312,23 @@ All admin routes require a valid JWT with role `admin` or `moderator`.
 | POST   | `/api/admin/bingo/screenshots/:id/approve` | admin, moderator | Approve a submission; body `{ tileId, teamId }` (admin assigns which tile/team it counts for) |
 | POST   | `/api/admin/bingo/screenshots/:id/deny`    | admin, moderator | Deny a submission                                                                             |
 
+### Last score refresh
+
+When a bingo ends, by its end date, "End early", or a status edit, a database
+trigger records a refresh request on the bingo row in the same write.
+`src/services/finalScoreRefresh.ts` then loads every main and side account once
+more, using only hiscores fetched after the end.
+
+- Accounts that fail are tried again on the next ticks, three attempts in total.
+- After one hour, or the third attempt, the scores are final. Accounts that never
+  loaded keep their last saved score and are listed in `final_refresh_missing`.
+- A server that was asleep for more than an hour past the end skips the refresh,
+  because hiscores would then include play from after the event.
+- The attempt count is on the bingo row, so a restart continues where it stopped.
+
+`GET /api/admin/bingo/latest` returns this as `bingo.finalRefresh`. Apply migration
+`20261225000000_final_score_refresh.sql` before running the updated backend.
+
 ### Hiscore history retention
 
 The existing 20-minute stats cron and server boot lifecycle check delete

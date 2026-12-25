@@ -41,6 +41,8 @@ export interface BingoConfig {
   createdBy?: string;
   createdAt?: string;
   updatedAt?: string;
+  /** Set once the bingo ends. `missing` names accounts that kept their last score. */
+  finalRefresh?: { finished: boolean; missing: string[] };
 }
 
 export interface SideAccount {

@@ -410,7 +410,9 @@ export async function savePlayerSnapshot(
     p_side_account_id: sideAccountId ?? null,
     p_skills: data.skills,
     p_activities: data.activities,
-    p_taken_at: new Date().toISOString(),
+    // The fetch time, not the save time: cached hiscores can be minutes old,
+    // and the database refuses to replace a newer score with an older one.
+    p_taken_at: data.updatedAt.toISOString(),
   });
 
   if (error || !saved)

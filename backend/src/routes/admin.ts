@@ -33,6 +33,7 @@ import {
   cloneBingo,
 } from "../db/bingos.js";
 import { refreshStaticData } from "../services/staticDataCron.js";
+import { runFinalScoreRefreshes } from "../services/finalScoreRefresh.js";
 import { refreshAllPlayerSnapshots } from "../services/playerSnapshotCron.js";
 import {
   activateBingoWithSnapshots,
@@ -220,6 +221,16 @@ router.get(
 // transition path.
 // -------------------------------------------------------
 
+/**
+ * Starts the last score refresh without making the admin wait for it. The cron
+ * makes any retries.
+ */
+function refreshFinalScoresNow(): void {
+  runFinalScoreRefreshes().catch((e) =>
+    console.error("[admin] Last score refresh failed:", e)
+  );
+}
+
 router.post(
   "/bingo/:bingoId/end",
   authorize("admin"),
@@ -245,6 +256,7 @@ router.post(
         .status(409)
         .json({ success: false, error: "Bingo is not active" });
     }
+    refreshFinalScoresNow();
 
     const response: ApiResponse<{
       id: string;
@@ -722,6 +734,7 @@ router.put(
       }),
       message: "Bingo updated successfully",
     };
+    if (status === "complete" || status === "archived") refreshFinalScoresNow();
 
     res.status(200).json(response);
   })

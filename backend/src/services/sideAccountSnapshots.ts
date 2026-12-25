@@ -59,7 +59,8 @@ async function snapshotOneSideAccount(
   sideAccount: SideAccount,
   types: Array<"start" | "current">,
   source: RsnChangeSource,
-  retakeExisting = false
+  retakeExisting = false,
+  notBefore?: Date
 ): Promise<SideSnapshotResult> {
   const base = {
     playerId,
@@ -67,7 +68,7 @@ async function snapshotOneSideAccount(
     rsn: sideAccount.rsn,
   };
   try {
-    const data = await hiscores(sideAccount.rsn);
+    const data = await hiscores(sideAccount.rsn, { notBefore });
     const rsnCheck = await checkSideAccountRsnChange(
       sideAccount,
       Boolean(data),
@@ -83,6 +84,13 @@ async function snapshotOneSideAccount(
         ...base,
         ok: false,
         error: `Side account "${sideAccount.rsn}" is not ranked on the OSRS hiscores`,
+      };
+    }
+    if (notBefore && effectiveData.updatedAt < notBefore) {
+      return {
+        ...base,
+        ok: false,
+        error: `The hiscores for side account "${sideAccount.rsn}" are out of date`,
       };
     }
     // retakeExisting (TEAM-BRIEF.md Sprint 14, D2 fix; only ever true from an
@@ -130,13 +138,15 @@ export interface SideAccountSnapshotTask {
  * uncoordinated pool).
  *
  * Never throws: per-side-account failures are reported in the returned
- * array, never as a rejection.
+ * array, never as a rejection. With `notBefore`, hiscores fetched earlier than
+ * that count as a failure.
  */
 export async function snapshotSideAccountTasks(
   tasks: SideAccountSnapshotTask[],
   types: Array<"start" | "current">,
   source: RsnChangeSource,
-  retakeExisting = false
+  retakeExisting = false,
+  notBefore?: Date
 ): Promise<SideSnapshotResult[]> {
   if (!tasks.length) return [];
 
@@ -149,7 +159,8 @@ export async function snapshotSideAccountTasks(
         sideAccount,
         types,
         source,
-        retakeExisting
+        retakeExisting,
+        notBefore
       )
   );
 

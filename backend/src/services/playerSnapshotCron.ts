@@ -1,12 +1,12 @@
 import { getActiveBingo, getDueDraftBingos } from "../db/bingos.js";
-import { getBingoPlayers, savePlayerSnapshot } from "../db/players.js";
+import { getBingoPlayers } from "../db/players.js";
 import {
   activateBingoWithSnapshots,
   HISCORE_CONCURRENCY,
 } from "./bingoActivation.js";
 import { mapWithConcurrency } from "../lib/concurrency.js";
-import { hiscores } from "./hiscores.js";
-import { checkRsnChange } from "./rsnChangeDetection.js";
+import { refreshCurrentScore } from "./currentScore.js";
+import { runFinalScoreRefreshes } from "./finalScoreRefresh.js";
 import { snapshotAllSideAccounts } from "./sideAccountSnapshots.js";
 import {
   completeEndedBingos,
@@ -41,15 +41,27 @@ export function isBingoPastEnd(
 }
 
 /**
+ * Time until the next tick. An end date before then wakes the cron just after
+ * it, so the last score refresh picks up as little later play as possible.
+ */
+export function nextTickDelay(
+  endDate: string | null | undefined,
+  now: Date = new Date()
+): number {
+  const untilEnd = endDate ? Date.parse(endDate) - now.getTime() : NaN;
+  return untilEnd > 0 && untilEnd < INTERVAL_MS ? untilEnd + 1000 : INTERVAL_MS;
+}
+
+/**
  * Fetches the latest hiscores for every player in the active bingo (and, as
  * a separate capped phase, every one of their side accounts) and saves them
  * as 'current' snapshots. Called by the cron and by the manual "Refresh
  * Stats" button via the admin API.
  *
  * D3 fix (TEAM-BRIEF.md Sprint 14): skips entirely (no 'current' writes at
- * all, main or side) once the active bingo's end_date has passed — freezing
- * 'current' at whatever it was on end_date instead of letting it keep
- * drifting forever (prod history showed 20-minute ticks still running 17
+ * all, main or side) once the active bingo's end_date has passed. The one
+ * write after that is services/finalScoreRefresh.ts's last refresh. Without
+ * the freeze, 'current' would drift forever (prod history showed 20-minute ticks still running 17
  * days after end_date, so gains earned AFTER the bingo ended kept completing
  * tiles). Completion math (services/completionEngine.ts) must reflect gains
  * within the bingo's actual window, not whatever happened afterward while
@@ -89,27 +101,7 @@ export async function refreshAllPlayerSnapshots(): Promise<{
   const results = await mapWithConcurrency(
     players,
     HISCORE_CONCURRENCY,
-    async (player) => {
-      const data = await hiscores(player.rsn);
-      // RSN-change detection (TEAM-BRIEF.md Track A item 1 + Sprint 6's WOM
-      // auto-rename) — logs loudly and records rsn_change_log when a
-      // previously-resolving RSN 404s. If Wise Old Man confirms an approved
-      // rename that resolves on the hiscores, bingo_players.rsn is updated and
-      // the returned hiscoreData lets this tick's snapshot proceed under the
-      // new name immediately, instead of waiting for the next tick.
-      const rsnCheck = await checkRsnChange(player, Boolean(data), "cron");
-      const effectiveData = data ?? rsnCheck.hiscoreData ?? null;
-      if (!effectiveData) {
-        console.warn(
-          `[playerSnapshotCron] Skipping "${player.rsn}" — not on hiscores (unranked).`
-        );
-        throw new Error(
-          `Player "${player.rsn}" is not ranked on the OSRS hiscores`
-        );
-      }
-      await savePlayerSnapshot(player.id, "current", effectiveData);
-      return rsnCheck.renamed ? rsnCheck.newRsn! : player.rsn;
-    }
+    (player) => refreshCurrentScore(player)
   );
 
   const failed = results
@@ -220,6 +212,10 @@ async function tick(): Promise<void> {
     // isBingoPastEnd's doc comment for the belt-and-braces D3 freeze this
     // sits alongside).
     await completeEndedBingos();
+    // Its own catch: a problem here must not stop the next bingo from starting.
+    await runFinalScoreRefreshes().catch((e) =>
+      console.error("[playerSnapshotCron] Last score refresh failed:", e)
+    );
     await deleteExpiredHiscoreHistory();
     await autoActivateDueBingos();
     await refreshAllPlayerSnapshots();
@@ -228,7 +224,12 @@ async function tick(): Promise<void> {
   }
   // A stop() call during this in-flight tick must not resurrect the timer.
   if (stopped) return;
-  cronTimer = setTimeout(tick, INTERVAL_MS);
+  const bingo = await getActiveBingo().catch(() => null);
+  if (stopped) return;
+  cronTimer = setTimeout(
+    tick,
+    nextTickDelay(bingo?.status === "active" ? bingo.endDate : null)
+  );
 }
 
 export function startPlayerSnapshotCron(): void {

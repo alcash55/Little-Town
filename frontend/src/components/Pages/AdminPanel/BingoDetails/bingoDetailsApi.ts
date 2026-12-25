@@ -11,6 +11,9 @@ export type NewBingoPayload = {
   teams: string[];
 };
 
+/** The last score refresh of an ended bingo. `missing` lists accounts it could not update. */
+export type FinalRefresh = { finished: boolean; missing: string[] };
+
 export type BingoConfig = {
   id?: string;
   name: string;
@@ -25,6 +28,7 @@ export type BingoConfig = {
   createdBy?: string;
   createdAt?: string;
   updatedAt?: string;
+  finalRefresh?: FinalRefresh;
 };
 
 interface BingoDetailsJson {
