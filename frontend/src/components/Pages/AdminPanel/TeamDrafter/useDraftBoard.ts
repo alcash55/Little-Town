@@ -24,6 +24,8 @@ type PlayersOutcome =
   | { kind: 'loaded'; players: BingoPlayer[]; sideMap: Record<string, SideAccount[]> }
   | { kind: 'failed'; error: unknown };
 
+const PLAYERS_LOAD_ERROR = 'Could not refresh the roster. The list below may be out of date.';
+
 async function fetchPlayers(): Promise<PlayersOutcome> {
   try {
     const res = await fetchWithAuth(adminUrl('/bingo/players'));
@@ -45,6 +47,8 @@ export interface DraftBoardState {
   /** All players registered to the active bingo */
   players: BingoPlayer[];
   loadingPlayers: boolean;
+  /** Set when the last roster load failed, so the list on screen may be out of date. */
+  playersError: string | null;
   /** Side accounts keyed by primary player id (from GET /bingo/players). */
   sideAccountsByPlayerId: Record<string, SideAccount[]>;
   setSideAccountsByPlayerId: (
@@ -108,6 +112,7 @@ export function useDraftBoard(): DraftBoardState {
   const defaultTabResolved = useRef(false);
   const [players, setPlayers] = useState<BingoPlayer[]>([]);
   const [loadingPlayers, setLoadingPlayers] = useState(false);
+  const [playersError, setPlayersError] = useState<string | null>(null);
   const [sideAccountsByPlayerId, setSideAccountsByPlayerId] = useState<SideAccountMap>({});
   const { applyServerLayout, ...layout } = useDraftLayout();
   const [teamsEverSubmitted, setTeamsEverSubmitted] = useState(false);
@@ -118,10 +123,12 @@ export function useDraftBoard(): DraftBoardState {
       const outcome = await fetchPlayers();
       if (outcome.kind === 'failed') {
         console.error('Failed to load players', { error: outcome.error });
+        setPlayersError(PLAYERS_LOAD_ERROR);
         setLoadingPlayers(false);
         return;
       }
       const { players: playerList, sideMap } = outcome;
+      setPlayersError(null);
       setPlayers(playerList);
       setSideAccountsByPlayerId(sideMap);
       if (!defaultTabResolved.current) {
@@ -141,6 +148,7 @@ export function useDraftBoard(): DraftBoardState {
     setActiveTab,
     players,
     loadingPlayers,
+    playersError,
     sideAccountsByPlayerId,
     setSideAccountsByPlayerId,
     ...layout,

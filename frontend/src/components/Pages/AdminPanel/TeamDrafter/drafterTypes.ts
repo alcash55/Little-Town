@@ -98,44 +98,64 @@ export function buildDraftItems(playerList: BingoPlayer[], teamList: BingoTeam[]
   return { pool, ...map };
 }
 
+function locate(layout: DraftItems, rsn: string): string | undefined {
+  return Object.keys(layout).find((container) => layout[container]?.includes(rsn));
+}
+
+interface Layouts {
+  current: DraftItems;
+  saved: DraftItems;
+  fresh: DraftItems;
+  captains: Set<string>;
+}
+
 /**
- * Layout after a roster reload. With no unsaved drags the server layout wins.
- * Otherwise players who
- * are still registered keep the container they were dragged to, new players
- * land where the server put them (the pool), removed players drop out.
- * Captains stay pinned to their team, because the server puts them there
- * whatever the draft says.
+ * Where a player belongs after a reload. A captain sits where the server put
+ * them. Anyone else keeps the container the user dragged them to, but only if
+ * that container still exists and differs from the last saved layout. A
+ * player the user did not move follows the server, so another admin's move
+ * is not reverted.
  */
-export function mergeUnsavedDraft({
-  current,
-  saved,
-  fresh,
-  playerList,
-}: {
+function placement(rsn: string, layouts: Layouts): string | undefined {
+  const { current, saved, fresh, captains } = layouts;
+  const serverContainer = locate(fresh, rsn);
+  if (captains.has(rsn)) return serverContainer;
+  const dragged = locate(current, rsn);
+  const moved = dragged !== undefined && dragged !== locate(saved, rsn);
+  return moved && dragged in fresh ? dragged : serverContainer;
+}
+
+/**
+ * Layout after a roster reload: a three-way merge of what the user sees
+ * (`current`), the last saved layout (`saved`) and the server's new layout
+ * (`fresh`). With no unsaved drags the server layout wins. Otherwise only the
+ * players the user moved keep their container. Order inside a container
+ * keeps the user's order, then the server's order for everyone else, with
+ * captains first as the server has them. Removed players drop out and new
+ * ones arrive where the server put them.
+ */
+export function mergeUnsavedDraft(input: {
   current: DraftItems;
   saved: DraftItems;
   fresh: DraftItems;
   playerList: BingoPlayer[];
 }): DraftItems {
+  const { current, saved, fresh, playerList } = input;
   if (draftsEqual(current, saved)) return fresh;
-  const registered = new Set(playerList.map((p) => p.rsn));
   const captains = new Set(playerList.filter((p) => p.captain_team_id).map((p) => p.rsn));
-  const kept = new Set<string>();
-  const merged: DraftItems = {};
-  for (const [container, freshRsns] of Object.entries(fresh)) {
-    const pinned = freshRsns.filter((rsn) => captains.has(rsn));
-    const dragged = (current[container] ?? []).filter(
-      (rsn) => registered.has(rsn) && !captains.has(rsn),
-    );
-    merged[container] = [...pinned, ...dragged];
-    for (const rsn of merged[container]) kept.add(rsn);
+  const layouts: Layouts = { current, saved, fresh, captains };
+  const target = new Map<string, string>();
+  for (const { rsn } of playerList) {
+    const container = placement(rsn, layouts);
+    if (container) target.set(rsn, container);
   }
-  for (const [container, freshRsns] of Object.entries(fresh)) {
-    for (const rsn of freshRsns) {
-      if (kept.has(rsn)) continue;
-      merged[container]?.push(rsn);
-      kept.add(rsn);
-    }
+  const merged: DraftItems = {};
+  for (const [container, serverOrder] of Object.entries(fresh)) {
+    const members = (list: string[]): string[] =>
+      list.filter((rsn) => target.get(rsn) === container);
+    const front = members(serverOrder).filter((rsn) => captains.has(rsn));
+    const ordered = [...front, ...members(current[container] ?? []), ...members(serverOrder)];
+    merged[container] = [...new Set(ordered)];
   }
   return merged;
 }

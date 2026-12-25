@@ -68,3 +68,25 @@ export function resolveMove(
   if (!from || !to) return null;
   return { itemId: String(ends.activeId), from, to, overId: String(ends.overId) };
 }
+
+export interface DragOrigin {
+  rsn: string;
+  container: string;
+  index: number;
+}
+
+/**
+ * Put a dragged player back where the drag began. A container deleted since
+ * then sends them to the pool, and a player removed since then stays removed.
+ */
+export function returnToOrigin(items: DraftItems, origin: DragOrigin): DraftItems {
+  const current = containerOf(items, origin.rsn);
+  if (!current) return items;
+  const target = origin.container in items ? origin.container : 'pool';
+  const without = Object.fromEntries(
+    Object.entries(items).map(([id, rsns]) => [id, rsns.filter((rsn) => rsn !== origin.rsn)]),
+  );
+  const list = [...(without[target] ?? [])];
+  list.splice(Math.min(origin.index, list.length), 0, origin.rsn);
+  return { ...without, [target]: list };
+}

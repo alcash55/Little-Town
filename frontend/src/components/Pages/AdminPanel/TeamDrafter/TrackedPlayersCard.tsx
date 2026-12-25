@@ -3,6 +3,7 @@ import {
   Alert,
   Autocomplete,
   Box,
+  Button,
   Card,
   CardContent,
   CircularProgress,
@@ -82,6 +83,24 @@ export function TrackedPlayersCard(props: TeamDrafterState): ReactElement {
           )}
         </Typography>
         {!loadingPlayers && players.length > 0 && <PlayerSearch {...props} />}
+        {props.playersError && (
+          <Alert
+            severity="error"
+            sx={{ mb: 2 }}
+            action={
+              <Button
+                color="inherit"
+                size="small"
+                disabled={props.loadingPlayers}
+                onClick={() => void props.reloadPlayers()}
+              >
+                Retry
+              </Button>
+            }
+          >
+            {props.playersError}
+          </Alert>
+        )}
         {props.rosterError && (
           <Alert severity="error" sx={{ mb: 2 }}>
             {props.rosterError}

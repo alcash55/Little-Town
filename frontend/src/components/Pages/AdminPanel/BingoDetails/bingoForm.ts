@@ -99,9 +99,12 @@ export interface FormFields {
   minEndDate: Date;
 }
 
-export function useFormFields(): FormFields {
+export function useFormFields(onEdit: () => void): FormFields {
   const [form, setForm] = useState<FormValues>(EMPTY_FORM);
-  const patch = (changes: Partial<FormValues>): void => setForm((prev) => ({ ...prev, ...changes }));
+  const patch = (changes: Partial<FormValues>): void => {
+    onEdit();
+    setForm((prev) => ({ ...prev, ...changes }));
+  };
 
   // Start of today (midnight) — no past dates allowed
   const minStartDate = useMemo(() => {

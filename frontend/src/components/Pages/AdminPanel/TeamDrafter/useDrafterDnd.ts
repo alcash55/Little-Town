@@ -8,14 +8,13 @@ import {
   type CollisionDetection,
   type DragEndEvent,
   type DragOverEvent,
-  type DragStartEvent,
   type SensorDescriptor,
   type SensorOptions,
   type UniqueIdentifier,
 } from '@dnd-kit/core';
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { moveAcross, reorderWithin, resolveMove, settleAcross } from './dragHelpers';
-import { useDragSnapshot } from './useDragSnapshot';
+import { useDragSnapshot, type DragSnapshot } from './useDragSnapshot';
 import { useDrafterCollision } from './useDrafterCollision';
 import type { DraftItems } from './drafterTypes';
 
@@ -23,7 +22,7 @@ export interface DrafterDnd {
   sensors: SensorDescriptor<SensorOptions>[];
   collisionDetection: CollisionDetection;
   activeId: UniqueIdentifier | null;
-  onDragStart: (event: DragStartEvent) => void;
+  onDragStart: DragSnapshot['onDragStart'];
   onDragOver: (event: DragOverEvent) => void;
   onDragEnd: (event: DragEndEvent) => void;
   onDragCancel: () => void;
