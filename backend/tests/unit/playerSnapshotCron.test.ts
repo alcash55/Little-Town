@@ -26,6 +26,23 @@ describe("isBingoPastEnd", () => {
     expect(isBingoPastEnd(now.toISOString(), now)).toBe(false);
   });
 
+  test("offset-bearing end_date compares as an instant across the US spring-forward gap", () => {
+    // 2026-03-08 02:00 EST jumps to 03:00 EDT. 01:59:59-05:00 and 03:00:00-04:00
+    // are one second apart in real time; wall-clock arithmetic would call them an hour apart.
+    const end = "2026-03-08T01:59:59-05:00";
+    expect(isBingoPastEnd(end, new Date("2026-03-08T06:59:59.000Z"))).toBe(false);
+    expect(isBingoPastEnd(end, new Date("2026-03-08T07:00:00.000Z"))).toBe(true);
+    expect(isBingoPastEnd("2026-03-08T03:00:00-04:00", new Date("2026-03-08T07:00:00.000Z"))).toBe(false);
+  });
+
+  test("the same instant written in two zones freezes at the same moment", () => {
+    const utc = "2026-11-01T06:30:00.000Z";
+    const eastern = "2026-11-01T01:30:00-05:00"; // after the fall-back hour, same instant
+    for (const t of ["2026-11-01T06:29:59.999Z", "2026-11-01T06:30:00.001Z"]) {
+      expect(isBingoPastEnd(eastern, new Date(t))).toBe(isBingoPastEnd(utc, new Date(t)));
+    }
+  });
+
   test("null end_date -> false (no end configured yet, never frozen)", () => {
     expect(isBingoPastEnd(null, now)).toBe(false);
   });

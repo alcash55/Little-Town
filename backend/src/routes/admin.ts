@@ -56,6 +56,7 @@ import {
   getAllSideAccounts,
   getSideAccountsMissingStartSnapshot,
   addSideAccount,
+  findDuplicateSideAccountReason,
   removeSideAccount,
 } from "../db/players.js";
 import { hiscores } from "../services/hiscores.js";
@@ -68,6 +69,7 @@ import {
   denySubmission,
   getSignedScreenshotUrl,
   validateApprovalPlayerId,
+  validateSubmissionTarget,
   attributeApprovedSubmission,
   getApprovedSubmissionsMissingAttribution,
   countPendingSubmissions,
@@ -1072,6 +1074,14 @@ router.post(
         .status(404)
         .json({ success: false, error: `Player "${rsn}" not found` });
 
+    const duplicateReason = await findDuplicateSideAccountReason(
+      player.id,
+      sideRsn
+    );
+    if (duplicateReason) {
+      return res.status(409).json({ success: false, error: duplicateReason });
+    }
+
     const sideAccount = await addSideAccount(
       player.id,
       sideRsn,
@@ -1271,6 +1281,15 @@ router.post(
         });
     }
 
+    const targetError = await validateSubmissionTarget(
+      submission.bingo_id,
+      tileId,
+      teamId
+    );
+    if (targetError) {
+      return res.status(400).json({ success: false, error: targetError });
+    }
+
     // Must resolve to a bingo_players.id on `teamId` within the submission's bingo (contract 2).
     const rosterPlayers = await getBingoPlayers(submission.bingo_id);
     const validationError = validateApprovalPlayerId(
@@ -1347,6 +1366,15 @@ router.patch(
           success: false,
           error: `Only pending submissions can be tagged (this one is ${submission.status})`,
         });
+    }
+
+    const targetError = await validateSubmissionTarget(
+      submission.bingo_id,
+      tileId,
+      teamId
+    );
+    if (targetError) {
+      return res.status(400).json({ success: false, error: targetError });
     }
 
     const updated = await tagPendingSubmission(id, { tileId, teamId });

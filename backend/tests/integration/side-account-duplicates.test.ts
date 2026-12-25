@@ -1,0 +1,79 @@
+/**
+ * A side account's hiscore deltas are summed into its player's total. If the
+ * "side account" is really the player's own main (or a respelling of another
+ * side account), the same gains count twice and the team's KC/XP tiles
+ * complete early. bingo_players.rsn is citext for this reason; the side
+ * account table compares plain text, so the check has to be explicit.
+ */
+import { afterAll, describe, expect, test } from "bun:test";
+
+import {
+  addSideAccount,
+  findDuplicateSideAccountReason,
+  registerBingoPlayer,
+} from "../../src/db/players.js";
+import {
+  getLocalStackConfig,
+  insertTestBingo,
+  deleteTestBingo,
+  uniqueSuffix,
+  type BingoRow,
+} from "./helpers.js";
+
+const stack = await getLocalStackConfig();
+if (!stack.reachable) {
+  console.warn(`[side-account-duplicates.test.ts] skipping: ${stack.reason}`);
+}
+const createdBingoIds: string[] = [];
+
+describe.skipIf(!stack.reachable)("duplicate side accounts", () => {
+  let bingo: BingoRow;
+  let playerId: string;
+  let mainRsn: string;
+  let sideRsn: string;
+
+  test("fixtures: bingo, player, one side account", async () => {
+    bingo = await insertTestBingo(`test-side-dup-${uniqueSuffix()}`);
+    createdBingoIds.push(bingo.id);
+    mainRsn = `Main ${uniqueSuffix()}`;
+    playerId = (await registerBingoPlayer(bingo.id, mainRsn)).id;
+    sideRsn = `Alt ${uniqueSuffix()}`;
+    await addSideAccount(playerId, sideRsn);
+  });
+
+  test("the player's own main account, in any casing, is a duplicate", async () => {
+    expect(
+      await findDuplicateSideAccountReason(playerId, mainRsn.toUpperCase())
+    ).toMatch(/main account/i);
+  });
+
+  test("underscores and extra spaces do not hide the main account", async () => {
+    const respelled = ` ${mainRsn.replace(/ /g, "_")} `;
+    expect(
+      await findDuplicateSideAccountReason(playerId, respelled)
+    ).toMatch(/main account/i);
+  });
+
+  test("a case variant of an existing side account is a duplicate", async () => {
+    expect(
+      await findDuplicateSideAccountReason(playerId, sideRsn.toLowerCase())
+    ).toMatch(/already tracked/i);
+  });
+
+  test("re-adding the exact same side account stays an idempotent no-op", async () => {
+    expect(await findDuplicateSideAccountReason(playerId, sideRsn)).toBeNull();
+  });
+
+  test("a new name is accepted", async () => {
+    expect(
+      await findDuplicateSideAccountReason(playerId, `Fresh ${uniqueSuffix()}`)
+    ).toBeNull();
+  });
+});
+
+afterAll(async () => {
+  if (!stack.reachable) return;
+  await Promise.all(
+    createdBingoIds.map((id) => deleteTestBingo(id).catch(() => undefined))
+  );
+});
