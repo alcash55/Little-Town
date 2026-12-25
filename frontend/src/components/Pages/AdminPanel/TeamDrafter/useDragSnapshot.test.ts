@@ -138,3 +138,60 @@ describe('cancelling a drag with Escape', () => {
     expect(result.current.drafter.draftItems['green']).toEqual([]);
   });
 });
+
+describe('a player made captain while being dragged', () => {
+  const preview = (over: string) => ({ active: { id: 'Bob' }, over: { id: over } });
+
+  /** Bob is dragged off red, then a reload says he now captains blue. */
+  async function dragThenPromote(earlierMove?: string) {
+    const server = installServer({
+      teams: ['red', 'green', 'blue'],
+      players: [
+        { rsn: 'Bob', team: 'red' },
+        { rsn: 'Dora', team: 'red' },
+      ],
+    });
+    const { result } = await mountWithDnd();
+    if (earlierMove) {
+      act(() =>
+        result.current.drafter.setDraftItems((items) => ({
+          ...items,
+          red: ['Dora'],
+          [earlierMove]: ['Bob'],
+        })),
+      );
+    }
+    act(() => result.current.dnd.onDragStart({ active: { id: 'Bob' } }));
+    act(() => result.current.dnd.onDragOver(preview('pool')));
+    server.players = [
+      { rsn: 'Bob', team: 'blue', captain: 'blue' },
+      { rsn: 'Dora', team: 'red' },
+    ];
+    await act(async () => {
+      await result.current.drafter.reloadPlayers();
+    });
+    return result;
+  }
+
+  it('stays on the team they captain when the drag moves over another team', async () => {
+    const result = await dragThenPromote();
+    act(() => result.current.dnd.onDragOver(preview('green')));
+    expect(result.current.drafter.draftItems['blue']).toEqual(['Bob']);
+    expect(result.current.drafter.draftItems['green']).toEqual([]);
+  });
+
+  it('stays on the team they captain when dropped on another team', async () => {
+    const result = await dragThenPromote();
+    act(() => result.current.dnd.onDragEnd(preview('green')));
+    expect(result.current.drafter.draftItems['blue']).toEqual(['Bob']);
+    expect(result.current.drafter.draftItems['green']).toEqual([]);
+    expect(result.current.dnd.activeId).toBeNull();
+  });
+
+  it('goes to the team they captain on Escape, not to an earlier unsaved move', async () => {
+    const result = await dragThenPromote('green');
+    act(() => result.current.dnd.onDragCancel());
+    expect(result.current.drafter.draftItems['blue']).toEqual(['Bob']);
+    expect(result.current.drafter.draftItems['green']).toEqual([]);
+  });
+});

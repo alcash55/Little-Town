@@ -218,7 +218,39 @@ export async function findTeamOutsideBingo(
 }
 
 /**
- * Update a player's team assignment.
+ * Returns the captains that `assignments` would take off the team they
+ * captain, by the name they were submitted under. RSNs compare without case
+ * because the column is citext.
+ */
+export async function findDisplacedCaptains(
+  bingoId: string,
+  assignments: Array<{ rsn: string; teamId: string | null }>
+): Promise<string[]> {
+  const db = getDb();
+  const { data, error } = await db
+    .from("bingo_players")
+    .select("rsn, captain_team_id")
+    .eq("bingo_id", bingoId)
+    .not("captain_team_id", "is", null);
+  if (error) throw new Error(`Failed to check captains: ${error.message}`);
+  const captainTeams = new Map(
+    (data ?? []).map((row) => [
+      String(row.rsn).toLowerCase(),
+      String(row.captain_team_id),
+    ])
+  );
+  return assignments
+    .filter(({ rsn, teamId }) => {
+      const captainTeam = captainTeams.get(rsn.toLowerCase());
+      return captainTeam !== undefined && captainTeam !== teamId;
+    })
+    .map(({ rsn }) => rsn);
+}
+
+/**
+ * Update a player's team assignment. Refuses to take a captain off the team
+ * they captain. The check is part of the UPDATE, so a captain set at the same
+ * moment by another admin cannot slip past it.
  */
 export async function updatePlayerTeam(
   bingoId: string,
@@ -231,12 +263,24 @@ export async function updatePlayerTeam(
     .update({ team_id: teamId })
     .eq("bingo_id", bingoId)
     .eq("rsn", rsn)
+    .or(
+      teamId
+        ? `captain_team_id.is.null,captain_team_id.eq.${teamId}`
+        : "captain_team_id.is.null"
+    )
     .select()
-    .single();
+    .maybeSingle();
 
-  if (error || !data)
-    throw new Error(`Failed to update team for "${rsn}": ${error?.message}`);
-  return data as BingoPlayer;
+  if (error)
+    throw new Error(`Failed to update team for "${rsn}": ${error.message}`);
+  if (data) return data as BingoPlayer;
+  if (await getBingoPlayer(bingoId, rsn)) {
+    throw new AppError(
+      `"${rsn}" captains another team. Change their captain setting first.`,
+      409
+    );
+  }
+  throw new Error(`Failed to update team for "${rsn}": player not found`);
 }
 
 /**

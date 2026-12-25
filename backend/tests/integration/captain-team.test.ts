@@ -167,6 +167,64 @@ describe.skipIf(!stack.reachable)("other writers", () => {
   });
 });
 
+describe.skipIf(!stack.reachable)("a write from a stale page", () => {
+  test("rejects the whole draft when it moves a captain, and saves nothing", async () => {
+    await setCaptain("xena", teamA.id);
+    const res = await api("POST", "/bingo/draft", [
+      { rsn: "xena", teamId: teamB.id },
+      { rsn: "yuri", teamId: teamA.id },
+    ]);
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBe(
+      "Nothing was saved because this draft takes a captain off their team: xena. Check the board and submit again."
+    );
+    expect((await teamsOf("xena")).team).toBe(teamA.id);
+    expect((await teamsOf("yuri")).team).toBe(teamB.id);
+  });
+
+  test("rejects a draft that leaves a captain in the pool", async () => {
+    await setCaptain("xena", teamA.id);
+    const res = await api("POST", "/bingo/draft", [
+      { rsn: "xena", teamId: null },
+    ]);
+    expect(res.status).toBe(409);
+    expect((await teamsOf("xena")).team).toBe(teamA.id);
+  });
+
+  test("matches a captain's name in any letter case, as the database does", async () => {
+    await setCaptain("xena", teamA.id);
+    const res = await api("POST", "/bingo/draft", [
+      { rsn: "XENA", teamId: teamB.id },
+    ]);
+    expect(res.status).toBe(409);
+  });
+
+  test("accepts a draft that keeps the captain on their team", async () => {
+    await setCaptain("xena", teamA.id);
+    const res = await api("POST", "/bingo/draft", [
+      { rsn: "xena", teamId: teamA.id },
+      { rsn: "yuri", teamId: teamA.id },
+    ]);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({ succeeded: 2, failed: [] });
+    expect((await teamsOf("yuri")).team).toBe(teamA.id);
+  });
+
+  for (const target of ["another team", "no team"]) {
+    test(`rejects moving a captain to ${target} on its own`, async () => {
+      await setCaptain("xena", teamA.id);
+      const res = await api("PATCH", "/bingo/players/xena/team", {
+        teamId: target === "no team" ? null : teamB.id,
+      });
+      expect(res.status).toBe(409);
+      expect(res.body.error).toBe(
+        '"xena" captains another team. Change their captain setting first.'
+      );
+      expect((await teamsOf("xena")).team).toBe(teamA.id);
+    });
+  }
+});
+
 const MIGRATION = new URL(
   "../../supabase/migrations/20261224000000_captain_team_consistency.sql",
   import.meta.url

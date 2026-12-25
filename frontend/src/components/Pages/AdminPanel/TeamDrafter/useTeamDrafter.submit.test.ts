@@ -45,6 +45,26 @@ describe('submitting the draft', () => {
     expect(result.current.draftIsDirty).toBe(false);
   });
 
+  it('shows why a stale page was rejected and puts the new captain on their team', async () => {
+    const server = twoPlayers();
+    const { result } = await mountDrafter();
+    act(() => result.current.setDraftItems({ pool: [], red: ['Bob'], green: ['Dora'] }));
+    server.players = [
+      { rsn: 'Bob', team: 'green', captain: 'green' },
+      { rsn: 'Dora', team: null },
+    ];
+
+    await act(async () => {
+      await result.current.submitDraft();
+    });
+
+    expect(result.current.submitError).toBe(
+      'Nothing was saved because this draft takes a captain off their team: Bob. Check the board and submit again.',
+    );
+    expect(result.current.submitSuccess).toBe(false);
+    expect(result.current.draftItems).toEqual({ pool: [], red: [], green: ['Bob', 'Dora'] });
+  });
+
   it('names a team deleted elsewhere, frees its players and lets the rest be submitted', async () => {
     const server = installServer({
       teams: ['Red', 'Green', 'Blue'],

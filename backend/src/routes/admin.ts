@@ -54,6 +54,7 @@ import {
   updatePlayerTeam,
   updatePlayerCaptain,
   findTeamOutsideBingo,
+  findDisplacedCaptains,
   resetPlayerTeams,
   getSideAccounts,
   getAllSideAccounts,
@@ -1031,6 +1032,18 @@ router.post(
       return res.status(400).json({
         success: false,
         error: "Every teamId must be a team in this bingo",
+      });
+    }
+
+    // The board locks captains, so this draft comes from a page that loaded
+    // before the captain was set. Its other moves may be out of date too.
+    const displaced = await findDisplacedCaptains(bingo.id, assignments);
+    if (displaced.length) {
+      return res.status(409).json({
+        success: false,
+        error:
+          "Nothing was saved because this draft takes a captain off their " +
+          `team: ${displaced.join(", ")}. Check the board and submit again.`,
       });
     }
 

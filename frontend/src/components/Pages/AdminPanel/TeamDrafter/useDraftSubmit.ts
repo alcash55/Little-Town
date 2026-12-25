@@ -39,8 +39,7 @@ async function postAssignments(assignments: Assignment[]): Promise<SubmitOutcome
       method: 'POST',
       body: JSON.stringify(assignments),
     });
-    if (!res.ok)
-      return { kind: 'rejected', message: String(new Error(await responseErrorMessage(res))) };
+    if (!res.ok) return { kind: 'rejected', message: await responseErrorMessage(res) };
     const failed = failedMessages(await res.json().catch(() => null));
     return failed.length ? { kind: 'partial', failedMessages: failed } : { kind: 'saved' };
   } catch (error) {

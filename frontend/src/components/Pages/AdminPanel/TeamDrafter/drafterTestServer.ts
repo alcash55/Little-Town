@@ -68,6 +68,18 @@ function postDraft(server: FakeServer, body: string): Response {
   if (server.posted.some(({ teamId }) => teamId !== null && !server.teams.includes(teamId))) {
     return json(400, { success: false, error: 'Every teamId must be a team in this bingo' });
   }
+  const captainOf = (rsn: string) => server.players.find((p) => p.rsn === rsn)?.captain ?? null;
+  const displaced = server.posted.filter(({ rsn, teamId }) => {
+    const captain = captainOf(rsn);
+    return captain !== null && captain !== teamId;
+  });
+  if (displaced.length) {
+    const names = displaced.map(({ rsn }) => rsn).join(', ');
+    return json(409, {
+      success: false,
+      error: `Nothing was saved because this draft takes a captain off their team: ${names}. Check the board and submit again.`,
+    });
+  }
   const failures = new Set(server.draftFailures);
   for (const { rsn, teamId } of server.posted) {
     if (!failures.has(rsn)) server.setTeam(rsn, teamId);

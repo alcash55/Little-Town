@@ -8,6 +8,8 @@ export interface DraftLayout {
   draftItems: DraftItems;
   setDraftItems: Dispatch<SetStateAction<DraftItems>>;
   savedDraftItems: DraftItems;
+  /** Players the server keeps on the team they captain. */
+  captainRsns: Set<string>;
 }
 
 export interface DragSnapshot {
@@ -21,7 +23,7 @@ export interface DragSnapshot {
 
 /** Remembers where the dragged player started so a cancelled drag can put them back. */
 export function useDragSnapshot(layout: DraftLayout): DragSnapshot {
-  const { draftItems, setDraftItems, savedDraftItems } = layout;
+  const { draftItems, setDraftItems, savedDraftItems, captainRsns } = layout;
   // Only the dragged player is restored. Restoring a copy of the whole layout
   // would also undo a roster reload that landed while the drag was in flight.
   const origin = useRef<DragOrigin | null>(null);
@@ -46,10 +48,14 @@ export function useDragSnapshot(layout: DraftLayout): DragSnapshot {
 
   const onDragCancel = useCallback(() => {
     const start = origin.current;
-    if (start)
-      setDraftItems((items) => returnToOrigin({ items, origin: start, saved: savedDraftItems }));
+    if (start) {
+      const isCaptain = captainRsns.has(start.rsn);
+      setDraftItems((items) =>
+        returnToOrigin({ items, origin: start, saved: savedDraftItems, isCaptain }),
+      );
+    }
     clear();
-  }, [setDraftItems, savedDraftItems, clear]);
+  }, [setDraftItems, savedDraftItems, captainRsns, clear]);
 
   return { activeId, onDragStart, onDragCancel, clear };
 }

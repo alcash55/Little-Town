@@ -90,21 +90,23 @@ export interface DragOrigin {
 /**
  * Put a dragged player back where the drag began, or where a roster reload
  * that landed during the drag now has them. An unsaved move made before the
- * drag survives the reload, as it does for every other player. A player
- * removed since then stays removed.
+ * drag survives the reload, as it does for every other player, unless the
+ * player became a captain: the server only accepts a captain on their own team.
+ * A player removed since then stays removed.
  */
 export function returnToOrigin(input: {
   items: DraftItems;
   origin: DragOrigin;
   /** The last-saved layout now. */
   saved: DraftItems;
+  isCaptain: boolean;
 }): DraftItems {
-  const { items, origin, saved } = input;
+  const { items, origin, saved, isCaptain } = input;
   const { rsn, container } = origin;
   if (!containerOf(items, rsn)) return items;
   const reloaded = origin.saved !== saved;
   const hadUnsavedMove = container !== containerOf(origin.saved, rsn);
-  const keepOrigin = container in items && (!reloaded || hadUnsavedMove);
+  const keepOrigin = !isCaptain && container in items && (!reloaded || hadUnsavedMove);
   const target = keepOrigin ? container : (containerOf(saved, rsn) ?? 'pool');
   const index = keepOrigin ? origin.index : (saved[target] ?? []).indexOf(rsn);
   const without = Object.fromEntries(
