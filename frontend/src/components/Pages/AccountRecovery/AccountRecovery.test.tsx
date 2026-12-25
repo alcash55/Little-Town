@@ -189,6 +189,22 @@ describe('account recovery states', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Request a new link' }));
       await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(/^Email/)));
     });
+    it('focuses the new password field when Check link again finds a usable link', async () => {
+      window.history.replaceState(null, '', '/recover#token=fixture');
+      vi.stubGlobal(
+        'fetch',
+        vi
+          .fn()
+          .mockResolvedValueOnce(new Response('{}', { status: 500 }))
+          .mockResolvedValueOnce(reply('ready')),
+      );
+      renderPage();
+      const recheck = await screen.findByRole('button', { name: 'Check link again' });
+      recheck.focus();
+      fireEvent.click(recheck);
+      const password = await screen.findByLabelText(/^New password/);
+      await waitFor(() => expect(document.activeElement).toBe(password));
+    });
     it('puts focus back on the field after a failed request re-enables the form', async () => {
       // Browsers drop focus when the focused field is disabled mid-request; happy-dom does not.
       vi.stubGlobal(
