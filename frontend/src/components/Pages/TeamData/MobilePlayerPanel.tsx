@@ -3,11 +3,10 @@ import {
   AccordionDetails,
   AccordionSummary,
   Stack,
-  Tooltip,
   Typography,
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import StarIcon from '@mui/icons-material/Star';
+import { CaptainStar } from '../../CaptainStar';
 import { appColors } from '../../../layout/Theme';
 import { fmtDate } from './helpers';
 import { MobileTileRow } from './MobileTileRow';
@@ -18,9 +17,7 @@ function PlayerHeading({ player }: { player: PlayerRow }): React.JSX.Element {
     <Stack sx={{ width: '100%' }}>
       <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
         {player.isCaptain && (
-          <Tooltip title="Team Captain">
-            <StarIcon sx={{ fontSize: 14, color: '#FFD700', flexShrink: 0 }} />
-          </Tooltip>
+          <CaptainStar label="Team Captain" size={14} />
         )}
         <Typography variant="body2" sx={{ color: appColors.textPrimary, fontWeight: 600 }}>
           {player.rsn}

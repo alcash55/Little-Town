@@ -1,6 +1,6 @@
-import StarIcon from '@mui/icons-material/Star';
-import { Stack, Tooltip, Typography } from '@mui/material';
+import { Stack, Typography } from '@mui/material';
 import type { ReactElement } from 'react';
+import { CaptainStar } from '../../../CaptainStar';
 
 interface RosterMemberProps {
   rsn: string;
@@ -11,9 +11,7 @@ export function RosterMember({ rsn, isCaptain }: RosterMemberProps): ReactElemen
   return (
     <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
       {isCaptain && (
-        <Tooltip title="Captain">
-          <StarIcon sx={{ fontSize: 13, color: '#FFD700' }} />
-        </Tooltip>
+        <CaptainStar label="Captain" size={13} />
       )}
       <Typography variant="body2" sx={{ fontWeight: isCaptain ? 600 : 400 }}>
         {rsn}
