@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { Box, Typography } from '@mui/material';
 import { ResourceSection } from './types';
 import { textPrimary, subtleBorder } from './resourcesStyles';
@@ -9,11 +10,14 @@ interface SectionGroupProps {
 
 /** One section (e.g. "Guides & videos") within a category, with its items. */
 const SectionGroup = ({ section }: SectionGroupProps): React.JSX.Element => {
+  // Titles hold spaces and "&", which an IDREF cannot, and two categories can share a title.
+  const headingId = useId();
   return (
-    <Box component="section" aria-labelledby={`section-${section.kind}-${section.title}`}>
+    <Box component="section" aria-labelledby={headingId}>
       <Typography
-        id={`section-${section.kind}-${section.title}`}
+        id={headingId}
         variant="h6"
+        component="h3"
         sx={{
           fontFamily: "'DM Sans', sans-serif",
           fontSize: 16,
