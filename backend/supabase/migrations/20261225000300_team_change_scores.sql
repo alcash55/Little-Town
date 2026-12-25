@@ -16,9 +16,11 @@ CREATE TABLE IF NOT EXISTS public.bingo_player_team_changes (
   id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   bingo_id   uuid NOT NULL REFERENCES public.bingos(id) ON DELETE CASCADE,
   player_id  uuid NOT NULL REFERENCES public.bingo_players(id) ON DELETE CASCADE,
-  -- The team the player left. NULL once that team is deleted: its gains then
-  -- belong to nobody, and must not move on to the player's next team.
-  team_id    uuid REFERENCES public.bingo_teams(id) ON DELETE SET NULL,
+  -- The team the player left. Once that team is deleted, its gains belong to
+  -- nobody, and must not move on to the player's next team. No foreign key: its
+  -- check would lock the old team after the player, while deleting a team locks
+  -- them the other way round, so the two could deadlock.
+  team_id    uuid NOT NULL,
   -- [{ side_account_id (null for the main account), skills, activities }]
   scores     jsonb NOT NULL,
   changed_at timestamptz NOT NULL DEFAULT now()
@@ -28,8 +30,6 @@ CREATE INDEX IF NOT EXISTS bingo_player_team_changes_bingo_idx
   ON public.bingo_player_team_changes (bingo_id);
 CREATE INDEX IF NOT EXISTS bingo_player_team_changes_player_idx
   ON public.bingo_player_team_changes (player_id);
-CREATE INDEX IF NOT EXISTS bingo_player_team_changes_team_idx
-  ON public.bingo_player_team_changes (team_id);
 
 ALTER TABLE public.bingo_player_team_changes ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS bingo_player_team_changes_deny_all ON public.bingo_player_team_changes;
@@ -57,8 +57,7 @@ BEGIN
   VALUES (
     NEW.bingo_id,
     NEW.id,
-    -- Looked up because this also runs while the team itself is being deleted.
-    (SELECT t.id FROM public.bingo_teams t WHERE t.id = OLD.team_id),
+    OLD.team_id,
     COALESCE(
       (
         SELECT jsonb_agg(jsonb_build_object(

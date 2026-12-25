@@ -441,7 +441,11 @@ export async function savePlayerSnapshot(
   });
 
   if (error || !saved)
-    throw new Error(`Failed to save ${type} snapshot: ${error?.message}`);
+    throw new Error(
+      `Failed to save ${type} snapshot: ${
+        error?.message ?? "the scores of this bingo are final"
+      }`
+    );
   return saved as PlayerSnapshot;
 }
 

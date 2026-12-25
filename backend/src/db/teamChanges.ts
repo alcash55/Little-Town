@@ -10,8 +10,8 @@ export interface TeamChangeScores {
 
 export interface TeamChange {
   player_id: string;
-  /** The team the player left, or null when that team was deleted since. */
-  team_id: string | null;
+  /** The team the player left. It may have been deleted since. */
+  team_id: string;
   scores: TeamChangeScores[];
 }
 
@@ -45,8 +45,7 @@ export async function getFormerTeamIds(
   const { data, error } = await getDb()
     .from("bingo_player_team_changes")
     .select("player_id, team_id")
-    .eq("bingo_id", bingoId)
-    .not("team_id", "is", null);
+    .eq("bingo_id", bingoId);
   if (error) throw new Error(`Failed to get former teams: ${error.message}`);
 
   const teams = new Map<string, Set<string>>();

@@ -77,7 +77,7 @@ describe("tile progress after a team change", () => {
   test("what was earned for a deleted team does not reach the next team", () => {
     const player: EnginePlayer = {
       playerId: "p", teamId: "new",
-      accounts: [{ start: kc(0), current: kc(50), teamChanges: [{ teamId: null, scores: kc(35) }] }],
+      accounts: [{ start: kc(0), current: kc(50), teamChanges: [{ teamId: "deleted", scores: kc(35) }] }],
     };
     expect(score([player])).toMatchObject({ old: 0, new: 15 });
   });

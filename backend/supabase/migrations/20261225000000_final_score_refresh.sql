@@ -54,9 +54,14 @@ CREATE OR REPLACE TRIGGER bingos_request_final_score_refresh
   EXECUTE FUNCTION public.request_final_score_refresh();
 
 -- ---------------------------------------------------------------------------
--- Same function as before, except that older hiscores never replace newer
--- ones. Without this, a refresh that began before the end and saved late could
--- overwrite a final score.
+-- Same function as before, with two refusals:
+--   1. Older hiscores never replace newer ones.
+--   2. Nothing is saved once the bingo's scores are final. A refresh or a team
+--      move that began before the end can still be waiting for the hiscores
+--      then, and would add play from after the event.
+-- Both return the stored row, or NULL when the account has none.
+--
+-- FOR SHARE makes a save and the closing of the result take turns.
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.upsert_player_hiscore_current(
   p_player_id uuid,
@@ -71,8 +76,16 @@ SET search_path = public, pg_temp
 AS $$
 DECLARE
   v_row bingo_player_hiscores;
+  v_final_at timestamptz;
 BEGIN
-  IF p_side_account_id IS NULL THEN
+  SELECT b.final_refresh_finished_at INTO v_final_at
+  FROM bingos b
+  WHERE b.id = (SELECT p.bingo_id FROM bingo_players p WHERE p.id = p_player_id)
+  FOR SHARE;
+
+  IF v_final_at IS NOT NULL THEN
+    NULL;
+  ELSIF p_side_account_id IS NULL THEN
     INSERT INTO bingo_player_hiscores AS h (player_id, side_account_id, type, skills, activities, taken_at)
     VALUES (p_player_id, NULL, 'current', p_skills, p_activities, p_taken_at)
     ON CONFLICT (player_id, type) WHERE side_account_id IS NULL
@@ -88,7 +101,7 @@ BEGIN
     RETURNING * INTO v_row;
   END IF;
 
-  -- Nothing was written because the stored row is newer. Return that row.
+  -- Nothing was written. Return the row that stands.
   IF v_row.id IS NULL THEN
     SELECT * INTO v_row FROM bingo_player_hiscores
     WHERE type = 'current'

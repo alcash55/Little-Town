@@ -76,9 +76,9 @@ export interface AccountSnapshots {
   current: SnapshotLike | null;
   /**
    * This account's scores each time the player left a team, oldest first.
-   * `teamId` is the team they left, or null when it no longer exists.
+   * `teamId` is the team they left, which may have been deleted since.
    */
-  teamChanges?: Array<{ teamId: string | null; scores: SnapshotLike | null }>;
+  teamChanges?: Array<{ teamId: string; scores: SnapshotLike | null }>;
 }
 
 export interface EnginePlayer {
