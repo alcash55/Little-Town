@@ -26,7 +26,8 @@ export function BoardProgressGauge({
     );
   }
 
-  const pct = Math.min(100, Math.round((pointsScored / pointsPossible) * 100));
+  // Floor, not round: 995 of 1000 points must not read as a finished board.
+  const pct = Math.min(100, Math.floor((pointsScored / pointsPossible) * 100));
   const exceedsMax = pointsScored > pointsPossible;
 
   return (

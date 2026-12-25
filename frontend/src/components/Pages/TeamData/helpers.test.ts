@@ -137,3 +137,19 @@ describe('getTileCell — Experience/Kill Count tiles (skillDeltas/activityDelta
     expect(getTileCell(tile, player).state).toBe('none');
   });
 });
+
+describe('getTileCell — progress percentage before the target is met', () => {
+  const xpTile: TileInfo = { task: 'Slayer', type: 'Experience', points: 10, target: 200_000_000 };
+
+  it('does not round up to 100% while the target is still unmet', () => {
+    // 199.5m of 200m is 99.75%: reading "100%" next to an in-progress icon
+    // tells the player the tile is done when it is not.
+    const player: PlayerRow = { ...basePlayer, skillDeltas: { slayer: 199_500_000 } };
+
+    const cell = getTileCell(xpTile, player);
+
+    expect(cell.state).toBe('inProgress');
+    expect(cell.label).toContain('99%');
+    expect(cell.label).not.toContain('100%');
+  });
+});
