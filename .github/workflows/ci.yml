@@ -93,6 +93,9 @@ jobs:
           fi
 
       - name: Run backend tests
+        # Naming bash turns on pipefail. Without it the step takes tee's exit
+        # code and passes with failing tests.
+        shell: bash
         env:
           TEST_SUPABASE_URL: ${{ steps.supabase.outputs.url }}
           TEST_SUPABASE_SERVICE_ROLE_KEY: ${{ steps.supabase.outputs.key }}
