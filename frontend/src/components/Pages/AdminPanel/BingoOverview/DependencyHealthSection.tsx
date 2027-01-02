@@ -1,4 +1,4 @@
-import { Alert, Box, Card, CardContent, Stack, Tooltip, Typography } from '@mui/material';
+import { Alert, Box, Card, CardContent, Stack, Typography } from '@mui/material';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import ErrorIcon from '@mui/icons-material/Error';
@@ -13,11 +13,12 @@ import { formatDateTime } from './formatDateTime';
 // MUI's theme status colors (theme.tsx palette.mode: 'dark'), not new hex.
 const STATUS_META: Record<
   DependencyStatus,
-  { label: string; color: string; icon: typeof CheckCircleIcon }
+  { label: string; color: string; textColor?: string; icon: typeof CheckCircleIcon }
 > = {
   up: { label: 'Up', color: 'success.main', icon: CheckCircleIcon },
   degraded: { label: 'Degraded', color: 'warning.main', icon: WarningAmberIcon },
-  down: { label: 'Down', color: 'error.main', icon: ErrorIcon },
+  // error.main is only 4.2:1 on a card, under the 4.5:1 that text this size needs.
+  down: { label: 'Down', color: 'error.main', textColor: 'error.light', icon: ErrorIcon },
   unknown: { label: 'Unknown', color: 'text.secondary', icon: HelpOutlineIcon },
 };
 
@@ -41,24 +42,17 @@ function ServiceTile({ service }: { service: ServiceHealth }): ReactElement {
             {service.label}
           </Typography>
         </Stack>
-        <Typography variant="body2" sx={{ color: meta.color, fontWeight: 600 }}>
+        <Typography variant="body2" sx={{ color: meta.textColor ?? meta.color, fontWeight: 600 }}>
           {meta.label}
           {typeof service.latencyMs === 'number' ? ` · ${service.latencyMs}ms` : ''}
         </Typography>
-        <Tooltip title={service.detail ?? ''} disableHoverListener={!service.detail} arrow>
-          <Typography
-            variant="caption"
-            sx={{
-              color: textSecondary,
-              display: 'block',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {service.detail ?? `Checked ${formatDateTime(service.checkedAt)}`}
-          </Typography>
-        </Tooltip>
+        {/* Wraps instead of clipping: the full text used to sit in a hover-only tooltip. */}
+        <Typography
+          variant="caption"
+          sx={{ color: textSecondary, display: 'block', overflowWrap: 'anywhere' }}
+        >
+          {service.detail ?? `Checked ${formatDateTime(service.checkedAt)}`}
+        </Typography>
       </CardContent>
     </Card>
   );

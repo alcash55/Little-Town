@@ -3,6 +3,7 @@ import { Typography } from '@mui/material';
 import { textSecondary } from '../TeamDrafter/teamDrafterStyles';
 import type { BingoPlayer } from '../TeamDrafter/useTeamDrafter';
 import { SubmissionSelect } from './SubmissionSelect';
+import { teamPlayerOptions } from './teamPlayerOptions';
 
 interface PlayerPickerProps {
   submissionId: string;
@@ -54,19 +55,19 @@ export function PlayerPicker({
   busy,
   onChange,
 }: PlayerPickerProps): ReactElement {
-  const teamPlayers = teamId ? players.filter((p) => p.team_id === teamId) : [];
+  const options = teamPlayerOptions(players, teamId);
   return (
     <>
       <SubmissionSelect
         labelId={`player-label-${submissionId}`}
         label="Player"
         value={playerId}
-        options={teamPlayers.map((player) => ({ id: player.id, label: player.rsn }))}
-        disabled={busy || !teamId || teamPlayers.length === 0}
+        options={options}
+        disabled={busy || !teamId || options.length === 0}
         required
         onChange={onChange}
       />
-      <PlayerHint teamId={teamId} playerCount={teamPlayers.length} playerId={playerId} />
+      <PlayerHint teamId={teamId} playerCount={options.length} playerId={playerId} />
     </>
   );
 }

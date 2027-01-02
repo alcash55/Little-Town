@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useBingoDetails } from './useBingoDetails';
+import { areTeamsValid, needsFutureStart, stepBlockMessage } from './bingoWizard';
 
 // Every request goes through fetchWithAuth — mocked so these tests never
 // touch the network (same convention as useScreenshotSubmission.test.ts /
@@ -319,5 +320,151 @@ describe('event date handling', () => {
         }),
       }),
     );
+  });
+});
+
+describe('useBingoDetails — team names filled out of order', () => {
+  it('does not treat a skipped team name as filled in', async () => {
+    mockedFetchWithAuth.mockResolvedValue(jsonResponse(404, { error: 'Not found' }));
+    const { result } = renderHook(() => useBingoDetails());
+    await waitFor(() => expect(result.current.isBingo).toBe(false));
+
+    act(() => result.current.setNumberOfTeams(3));
+    act(() => result.current.handleTeamNameChange(0, 'Red'));
+    act(() => result.current.handleTeamNameChange(2, 'Blue'));
+
+    const fields = {
+      bingoName: 'Winter',
+      startDate: '2099-01-01T00:00:00.000Z',
+      endDate: '2099-01-02T00:00:00.000Z',
+      numberOfTeams: result.current.numberOfTeams,
+      teamNames: result.current.teamNames,
+      needsFutureStart: needsFutureStart(result.current.isBingo, result.current.bingoStatus),
+    };
+    expect(areTeamsValid(fields)).toBe(false);
+    expect(stepBlockMessage(2, fields)).toBe('Give every team a name before reviewing.');
+  });
+});
+
+describe('useBingoDetails — success banner after a later failed save', () => {
+  it('hides "saved" once a second save fails', async () => {
+    const existing = {
+      id: 'b1',
+      name: 'Existing',
+      status: 'draft',
+      startDate: '2099-01-01T00:00:00.000Z',
+      endDate: '2099-01-02T00:00:00.000Z',
+      boardSize: 16,
+      numberOfTeams: 2,
+      teams: ['Red', 'Blue'],
+      tasks: [],
+    };
+    let saves = 0;
+    mockedFetchWithAuth.mockImplementation(async (_url, init) => {
+      if (init?.method !== 'PUT') return jsonResponse(200, { data: existing });
+      saves += 1;
+      return saves === 1
+        ? jsonResponse(200, { data: {} })
+        : jsonResponse(500, { error: 'Database unavailable' });
+    });
+    const { result } = renderHook(() => useBingoDetails());
+    await waitFor(() => expect(result.current.isBingo).toBe(true));
+    await act(() => result.current.handleSubmit());
+    expect(result.current.submitted).toBe(true);
+
+    await act(() => result.current.handleSubmit());
+
+    expect(result.current.submitError).toBe('Database unavailable (HTTP 500)');
+    expect(result.current.submitted).toBe(false);
+  });
+});
+
+describe('useBingoDetails — saved banner', () => {
+  it('hides the saved banner once the admin edits the form again', async () => {
+    const existing = {
+      id: 'local-fixture',
+      name: 'Existing',
+      status: 'draft',
+      startDate: '2099-10-25T10:30:00.000Z',
+      endDate: '2099-11-02T18:45:00.000Z',
+      boardSize: 16,
+      numberOfTeams: 2,
+      teams: ['Red', 'Blue'],
+      tasks: [],
+    };
+    mockedFetchWithAuth.mockImplementation(async () => jsonResponse(200, { data: existing }));
+    const { result } = renderHook(() => useBingoDetails());
+    await waitFor(() => expect(result.current.isBingo).toBe(true));
+
+    act(() => result.current.setBingoName('Renamed'));
+    await act(() => result.current.handleSubmit());
+    expect(result.current.submitted).toBe(true);
+
+    act(() => result.current.setBingoName('Renamed again'));
+    expect(result.current.submitted).toBe(false);
+  });
+});
+
+describe('useBingoDetails: saved banner and edits around a save', () => {
+  const existing = {
+    id: 'local-fixture',
+    name: 'Existing',
+    status: 'draft',
+    startDate: '2099-10-25T10:30:00.000Z',
+    endDate: '2099-11-02T18:45:00.000Z',
+    boardSize: 16,
+    numberOfTeams: 2,
+    teams: ['Red', 'Blue'],
+    tasks: [],
+  };
+
+  /** Serves `existing` once it is there, and holds every POST and PUT until `release` runs. */
+  function holdSaves(alreadyExists: boolean): { release: () => void } {
+    let exists = alreadyExists;
+    const gate = Promise.withResolvers<undefined>();
+    mockedFetchWithAuth.mockImplementation(async (_url, init) => {
+      if (init?.method === 'POST' || init?.method === 'PUT') {
+        await gate.promise;
+        exists = true;
+      }
+      return jsonResponse(200, { data: exists ? existing : null });
+    });
+    return { release: () => gate.resolve(undefined) };
+  }
+
+  it('hides the saved banner when the form is cleared', async () => {
+    holdSaves(true).release();
+    const { result } = renderHook(() => useBingoDetails());
+    await waitFor(() => expect(result.current.isBingo).toBe(true));
+    await act(() => result.current.handleSubmit());
+    expect(result.current.submitted).toBe(true);
+
+    act(() => result.current.clearBingo());
+
+    expect(result.current.bingoName).toBe('');
+    expect(result.current.submitted).toBe(false);
+  });
+
+  it.each([
+    ['an update', true],
+    ['a new bingo', false],
+  ])('keeps an edit made during %s and does not call it saved', async (_label, exists) => {
+    const saves = holdSaves(exists);
+    const { result } = renderHook(() => useBingoDetails());
+    await waitFor(() => expect(result.current.isBingo).toBe(exists));
+    act(() => result.current.setBingoName('First name'));
+    let saving = Promise.resolve();
+    act(() => {
+      saving = result.current.handleSubmit();
+    });
+    act(() => result.current.setBingoName('Typed during the save'));
+    await act(async () => {
+      saves.release();
+      await saving;
+    });
+
+    expect(result.current.bingoId).toBe('local-fixture');
+    expect(result.current.bingoName).toBe('Typed during the save');
+    expect(result.current.submitted).toBe(false);
   });
 });

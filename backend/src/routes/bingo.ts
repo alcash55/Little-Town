@@ -22,6 +22,8 @@ import {
   loadPlayerRosterWithAccounts,
   normalizeTaskText,
   playerMetricDelta,
+  playerTeamMetricDelta,
+  type ResolvedMetric,
   type EngineTile,
   type EnginePlayer,
 } from "../services/completionEngine.js";
@@ -253,8 +255,16 @@ router.get(
     const teamNameById: Record<string, string> = {};
     for (const t of bingo.teamObjects ?? []) teamNameById[t.id] = t.name;
 
-    const teamRows = rows.filter(({ player }) =>
-      myTeamId ? player.team_id === myTeamId : player.id === myPlayer?.id
+    const isMember = (player: { id: string; team_id: string | null }) =>
+      myTeamId ? player.team_id === myTeamId : player.id === myPlayer?.id;
+    // Players who left keep the points they earned here, so they stay listed.
+    const teamRows = rows.filter(
+      ({ player, accounts }) =>
+        isMember(player) ||
+        (myTeamId !== null &&
+          accounts.some((account) =>
+            account.teamChanges?.some((change) => change.teamId === myTeamId)
+          ))
     );
 
     // Build per-player skill/activity deltas. Keyed by
@@ -272,16 +282,20 @@ router.get(
     // (frontend/.../TeamData/helpers.ts's getTileCell, which now looks up
     // by normalizeTaskText(tile.task) instead of the raw tile.task).
     //
-    // Delta math goes through playerMetricDelta rather than diffing start/
+    // Delta math goes through the completion engine rather than diffing start/
     // current by hand, so this per-player breakdown sums to the same figure
     // as `teamProgress` below for the same tile (#54 — side accounts used to
     // be summed into teamProgress but not into this breakdown).
-    const playerData = teamRows.map(({ player, start, current, accounts }) => {
+    const allPlayerData = teamRows.map(({ player, start, current, accounts }) => {
       const enginePlayer: EnginePlayer = {
         playerId: player.id,
         teamId: player.team_id,
         accounts,
       };
+      const deltaFor = (metric: ResolvedMetric) =>
+        myTeamId
+          ? playerTeamMetricDelta(enginePlayer, myTeamId, metric)
+          : playerMetricDelta(enginePlayer, metric);
 
       const skillDeltas: Record<string, number> = {};
       if (start?.skills && current?.skills) {
@@ -293,10 +307,7 @@ router.get(
           if (filterSkills && !trackedSkills.has(curr.name.toLowerCase()))
             continue;
           const normalizedName = normalizeTaskText(curr.name);
-          const delta = playerMetricDelta(enginePlayer, {
-            kind: "skill",
-            normalizedName,
-          });
+          const delta = deltaFor({ kind: "skill", normalizedName });
           if (delta > 0) skillDeltas[normalizedName] = delta;
         }
       }
@@ -314,10 +325,7 @@ router.get(
           )
             continue;
           const normalizedName = normalizeTaskText(curr.name);
-          const delta = playerMetricDelta(enginePlayer, {
-            kind: "activity",
-            normalizedName,
-          });
+          const delta = deltaFor({ kind: "activity", normalizedName });
           if (delta > 0) activityDeltas[normalizedName] = delta;
         }
       }
@@ -329,7 +337,8 @@ router.get(
         teamName: player.team_id
           ? teamNameById[player.team_id] ?? "Unassigned"
           : "Unassigned",
-        isCaptain: !!player.captain_team_id,
+        isCaptain: isMember(player) && !!player.captain_team_id,
+        formerMember: !isMember(player),
         snapshotTakenAt: current?.taken_at ?? null,
         skillDeltas,
         activityDeltas,
@@ -378,12 +387,28 @@ router.get(
       const dropsTileIds = Array.from(tileIdByTask.values());
       const { data: subs, error: subsErr } = await db
         .from("bingo_submissions")
-        .select("id, tile_id, player_id, status")
+        .select("id, tile_id, player_id, status, team_id")
         .eq("bingo_id", bingo.id)
         .in("status", ["pending", "approved"])
         .in("tile_id", dropsTileIds);
       if (subsErr) throw new Error(subsErr.message);
-      submissionsData = (subs ?? []) as DropSubmissionAttribution[];
+      const memberIds = new Set(
+        teamRows
+          .filter(({ player }) => isMember(player))
+          .map(({ player }) => player.id)
+      );
+      // A drop belongs to the team it was sent in for, not to the player's
+      // current team. One without a team can only be a current member's.
+      submissionsData = (
+        (subs ?? []) as Array<
+          DropSubmissionAttribution & { team_id: string | null }
+        >
+      ).filter(
+        ({ team_id, player_id }) =>
+          !myTeamId ||
+          team_id === myTeamId ||
+          (!team_id && player_id !== null && memberIds.has(player_id))
+      );
     }
 
     const tileTaskById = new Map(
@@ -393,6 +418,15 @@ router.get(
       submissionsData,
       teamPlayerIdToRsn,
       tileTaskById
+    );
+
+    // Someone who left without earning anything here is not worth a row.
+    const playerData = allPlayerData.filter(
+      ({ rsn, formerMember, skillDeltas, activityDeltas }) =>
+        !formerMember ||
+        Object.keys(skillDeltas).length > 0 ||
+        Object.keys(activityDeltas).length > 0 ||
+        Object.keys(dropStatus[rsn] ?? {}).length > 0
     );
 
     // Engine-driven completion/progress for this team (TEAM-BRIEF.md Sprint

@@ -46,6 +46,7 @@ import type { AddressInfo } from "node:net";
 import jwt from "jsonwebtoken";
 
 import { getDb } from "../../src/db/client.js";
+import { addSideAccount, resolveMyBingoPlayer } from "../../src/db/players.js";
 import { getJwtSecret } from "../../src/lib/jwt.js";
 import { errorHandler } from "../../src/middleware/errorHandler.js";
 import type { HiscoreData } from "../../src/types/index.js";
@@ -443,6 +444,36 @@ describe.skipIf(!stack.reachable)("POST /api/onboarding/rsn", () => {
     expect(await getBingoPlayerRsnSpellings(bingo.id, preRegistered)).toEqual([
       preRegistered.toLowerCase(),
     ]);
+  });
+
+  test("already-tracked player spelled with a hyphen gets linked, not refused", async () => {
+    const suffix = uniqueSuffix();
+    const stored = `Hyphen-${suffix}`;
+    const { id } = await insertRawBingoPlayer(bingo.id, stored);
+    const user = await insertTestUser("user");
+    const { status, body } = await post("/api/onboarding/rsn", signToken(user), {
+      rsn: `hyphen ${suffix}`,
+    });
+
+    expect({ status, tracked: body.tracked }).toEqual({
+      status: 200,
+      tracked: true,
+    });
+    expect((await resolveMyBingoPlayer(bingo.id, user.id))?.id).toBe(id);
+  });
+
+  test("another player's side account -> 409, and the link is not saved", async () => {
+    const suffix = uniqueSuffix();
+    const { id } = await insertRawBingoPlayer(bingo.id, `Holder ${suffix}`);
+    await addSideAccount(id, `Held ${suffix}`);
+    const user = await insertTestUser("user");
+    const { status, body } = await post("/api/onboarding/rsn", signToken(user), {
+      rsn: `held-${suffix}`,
+    });
+
+    expect(status).toBe(409);
+    expect(JSON.stringify(body)).toContain("already linked");
+    expect(await getRsnClaimByUser(user.id)).toBeNull();
   });
 
   test("pool membership: claimed RSN is present in the active bingo's player pool with no team assigned", async () => {

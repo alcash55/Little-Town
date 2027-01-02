@@ -11,5 +11,7 @@ export const appColors = {
   mutedText: '#94a286',
   subtleBorder: '#353e30',
   cardBorder: '#4c593f',
+  /** Field outlines need 3:1 against the page and the surface (WCAG 1.4.11); cardBorder is decorative. */
+  inputBorder: '#6b7a5c',
   completed: '#a8c18d',
 };

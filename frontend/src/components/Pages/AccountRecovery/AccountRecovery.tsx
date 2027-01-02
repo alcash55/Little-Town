@@ -1,21 +1,56 @@
-import { Alert, Button, CircularProgress, Stack } from '@mui/material';
+import { Button, CircularProgress, Stack } from '@mui/material';
 import { Link } from 'react-router-dom';
 import PageLayout from '../../../layout/PageLayout/PageLayout';
+import { RecoveryErrorAlert } from './RecoveryErrorAlert';
 import { RecoveryForm } from './RecoveryForm';
 import { RecoveryNotice } from './RecoveryNotice';
 import { useAccountRecovery } from './useAccountRecovery';
+import { RECOVERY_ERROR_ID } from './recoveryTypes';
+import { useRecoveryFocus } from './useRecoveryFocus';
 
 export function AccountRecovery(): React.JSX.Element {
-  const { state, error, busy, form, submit, requestNewLink } = useAccountRecovery();
-  const showForm = state === 'request' || state === 'ready';
+  const { state, error, invalidField, busy, form, submit, requestNewLink, recheckLink } =
+    useAccountRecovery();
+  const { showForm, showOutcome, checkFailed, outcomeRef, formRef, recheckRef, focusFormNext } =
+    useRecoveryFocus(state, error);
+  // Rechecking removes the button that holds focus, so ask for the form first.
+  const recheckAndFocus = (): void => {
+    focusFormNext();
+    recheckLink();
+  };
+
   return (
     <PageLayout title="Recover your account" maxWidth={480} contentSx={{ alignItems: 'stretch' }}>
       <Stack spacing={3}>
-        {error && <Alert severity="error">{error}</Alert>}
+        <RecoveryErrorAlert error={error} />
         {state === 'checking' && !error && <CircularProgress aria-label="Checking recovery link" />}
-        <RecoveryNotice state={state} onRequestNewLink={requestNewLink} />
+        {checkFailed && (
+          <Button ref={recheckRef} onClick={recheckAndFocus}>
+            Check link again
+          </Button>
+        )}
+        {showOutcome && (
+          <Stack spacing={3} ref={outcomeRef} tabIndex={-1}>
+            <RecoveryNotice
+              state={state}
+              onRequestNewLink={() => {
+                focusFormNext();
+                requestNewLink();
+              }}
+            />
+          </Stack>
+        )}
         {showForm && (
-          <RecoveryForm isReset={state === 'ready'} busy={busy} form={form} onSubmit={submit} />
+          <div ref={formRef}>
+            <RecoveryForm
+              isReset={state === 'ready'}
+              busy={busy}
+              form={form}
+              errorId={error ? RECOVERY_ERROR_ID : null}
+              invalidField={invalidField}
+              onSubmit={submit}
+            />
+          </div>
         )}
         <Button component={Link} to="/">
           Back to home

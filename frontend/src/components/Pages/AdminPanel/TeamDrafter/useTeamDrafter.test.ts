@@ -344,3 +344,111 @@ describe('useTeamDrafter — RSN claims admin (TEAM-BRIEF.md Sprint 17, Track B2
     });
   });
 });
+
+describe('useTeamDrafter — unsaved draft layout', () => {
+  const player = (id: string, rsn: string) => ({
+    player: {
+      id,
+      bingo_id: 'bingo-1',
+      team_id: null,
+      captain_team_id: null,
+      rsn,
+      registered_by: null,
+      registered_at: '2026-01-01',
+    },
+  });
+  const roster = [player('p-a', 'Alpha'), player('p-b', 'Bravo'), player('p-c', 'Charlie')];
+
+  it('keeps unsaved drags when another player is removed and the roster reloads', async () => {
+    let players = roster;
+    installRouter([
+      (url, options) => {
+        const method = options?.method ?? 'GET';
+        if (method === 'GET' && url.includes('/bingo/players')) {
+          return jsonResponse(200, { data: players });
+        }
+        if (method === 'DELETE' && url.includes('/bingo/players/Charlie')) {
+          players = roster.slice(0, 2);
+          return jsonResponse(200, { data: {} });
+        }
+        return null;
+      },
+    ]);
+    const { result } = renderHook(() => useTeamDrafter());
+    await waitFor(() => expect(result.current.draftItems['pool']).toHaveLength(3));
+
+    act(() => result.current.setDraftItems({ pool: ['Bravo', 'Charlie'], 'team-1': ['Alpha'] }));
+    await act(async () => {
+      await result.current.removePlayer('Charlie');
+    });
+
+    expect(result.current.draftItems).toEqual({ pool: ['Bravo'], 'team-1': ['Alpha'] });
+    expect(result.current.draftIsDirty).toBe(true);
+  });
+
+  it('drops unsaved drags when Reset Teams succeeds', async () => {
+    installRouter([
+      (url, options) => {
+        const method = options?.method ?? 'GET';
+        if (method === 'GET' && url.includes('/bingo/players')) {
+          return jsonResponse(200, { data: roster });
+        }
+        if (method === 'DELETE' && url.endsWith('/bingo/draft')) {
+          return jsonResponse(200, { data: {} });
+        }
+        return null;
+      },
+    ]);
+    const { result } = renderHook(() => useTeamDrafter());
+    await waitFor(() => expect(result.current.draftItems['pool']).toHaveLength(3));
+
+    act(() => result.current.setDraftItems({ pool: ['Bravo', 'Charlie'], 'team-1': ['Alpha'] }));
+    await act(async () => {
+      await result.current.resetDraft();
+    });
+
+    expect(result.current.draftItems).toEqual({
+      pool: ['Alpha', 'Bravo', 'Charlie'],
+      'team-1': [],
+    });
+    expect(result.current.draftIsDirty).toBe(false);
+  });
+
+  it('shows an error when removing a player or changing a captain fails', async () => {
+    installRouter([
+      (url, options) =>
+        ['DELETE', 'PATCH'].includes(options?.method ?? 'GET') && url.includes('/bingo/players/')
+          ? jsonResponse(500, { error: 'Database unavailable' })
+          : null,
+    ]);
+    const { result } = renderHook(() => useTeamDrafter());
+    await waitFor(() => expect(result.current.loadingPlayers).toBe(false));
+
+    await act(async () => {
+      await result.current.removePlayer('Woox');
+    });
+    expect(result.current.rosterError).toMatch(/remove Woox/);
+
+    await act(async () => {
+      await result.current.setPlayerCaptain('Zezima', 'team-1');
+    });
+    expect(result.current.rosterError).toMatch(/captain setting for Zezima/);
+  });
+
+  it('shows an error when Reset Teams fails', async () => {
+    installRouter([
+      (url, options) =>
+        options?.method === 'DELETE' && url.endsWith('/bingo/draft')
+          ? jsonResponse(500, { error: 'Database unavailable' })
+          : null,
+    ]);
+    const { result } = renderHook(() => useTeamDrafter());
+    await waitFor(() => expect(result.current.loadingPlayers).toBe(false));
+
+    await act(async () => {
+      await result.current.resetDraft();
+    });
+
+    expect(result.current.submitError).not.toBeNull();
+  });
+});

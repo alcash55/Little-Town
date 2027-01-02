@@ -16,6 +16,7 @@ import { appColors } from '../../../../layout/Theme';
 import { formatSubmissionTime } from './formatSubmissionTime';
 import type { UnattributedSubmission } from './screenshotTypes';
 import { SubmissionSelect } from './SubmissionSelect';
+import { teamPlayerOptions } from './teamPlayerOptions';
 
 export interface UnattributedCardProps {
   submission: UnattributedSubmission;
@@ -116,9 +117,7 @@ export function UnattributedCard({
   error,
   onDismissError,
 }: UnattributedCardProps): ReactElement {
-  const teamPlayers = submission.teamId
-    ? players.filter((p) => p.team_id === submission.teamId)
-    : [];
+  const options = teamPlayerOptions(players, submission.teamId);
 
   return (
     <Card sx={{ width: '100%', maxWidth: 380, display: 'flex', flexDirection: 'column' }}>
@@ -129,11 +128,11 @@ export function UnattributedCard({
           labelId={`attribute-player-label-${submission.id}`}
           label="Player"
           value={playerId}
-          options={teamPlayers.map((player) => ({ id: player.id, label: player.rsn }))}
-          disabled={isAttributing || teamPlayers.length === 0}
+          options={options}
+          disabled={isAttributing || options.length === 0}
           onChange={onPlayerChange}
         />
-        {teamPlayers.length === 0 && (
+        {options.length === 0 && (
           <Typography variant="caption" sx={{ color: textSecondary }}>
             No players registered on this team.
           </Typography>

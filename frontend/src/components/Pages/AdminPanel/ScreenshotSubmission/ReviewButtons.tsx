@@ -46,7 +46,8 @@ function ReviewButton({
       fullWidth
       disabled={disabled}
       onClick={onClick}
-      sx={disabledOutlinedSx}
+      // The light shade, because the default red is under 4.5:1 on the card.
+      sx={{ color: `${color}.light`, ...disabledOutlinedSx }}
       startIcon={loading ? <CircularProgress size={16} sx={{ color: 'inherit' }} /> : icon}
     >
       {label}

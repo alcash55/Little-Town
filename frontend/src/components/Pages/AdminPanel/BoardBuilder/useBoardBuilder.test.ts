@@ -233,3 +233,40 @@ it('clears only its own draft after saving and uses update for subsequent saves'
   );
   expect(methods).toEqual(['POST', 'PUT']);
 });
+
+it('hides "Board created" once a later save fails', async () => {
+  installRouter();
+  const { result } = renderHook(() => useBoardBuilder());
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  await act(async () => {
+    await result.current.submitBoard();
+  });
+  expect(result.current.submitted).toBe(true);
+
+  mockedFetchWithAuth.mockResolvedValueOnce(jsonResponse(500, { error: 'Database unavailable' }));
+  await act(async () => {
+    await result.current.submitBoard();
+  });
+
+  expect(result.current.submitError).toBe('Database unavailable (HTTP 500)');
+  expect(result.current.submitted).toBe(false);
+});
+
+it('hides "Board created" once the board is edited after saving', async () => {
+  const saved = [
+    { task: 'runecrafting', type: 'Experience', points: 1, experience: 1000000 },
+    { task: 'zulrah', type: 'Kill Count', points: 1, killCount: 50 },
+  ];
+  installRouter({ '/bingo/board': jsonResponse(200, { data: saved }) });
+  const { result } = renderHook(() => useBoardBuilder());
+  await waitFor(() => expect(result.current.board).toHaveLength(2));
+  await act(async () => {
+    await result.current.submitBoard();
+  });
+  expect(result.current.submitted).toBe(true);
+
+  act(() => result.current.reorderTiles(0, 1));
+
+  expect(result.current.board.map((tile) => tile.task)).toEqual(['zulrah', 'runecrafting']);
+  expect(result.current.submitted).toBe(false);
+});

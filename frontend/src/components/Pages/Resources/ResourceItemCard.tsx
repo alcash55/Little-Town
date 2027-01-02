@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Card, CardContent, Stack, Typography } from '@mui/material';
 import type { ResourceItem } from './types';
-import { resolveResourceImage } from './resolveResourceImage';
+import { resolveResourceImage, resolveResourceThumb } from './resolveResourceImage';
 import { cardSx, textPrimary, textSecondary } from './resourcesStyles';
 import LinkButton from './LinkButton';
 import RuneliteCopyControl from './RuneliteCopyControl';
@@ -12,13 +12,18 @@ interface ResourceItemCardProps {
   item: ResourceItem;
 }
 
+function toLightboxImages(item: ResourceItem): LightboxImage[] {
+  return (item.images ?? []).map((path) => ({
+    src: resolveResourceImage(path) ?? '',
+    thumbSrc: resolveResourceThumb(path),
+    alt: `${item.title} image`,
+  }));
+}
+
 /** A single resource entry: title, description, image thumbs, links, RuneLite copy (R2.d). */
 function ResourceItemCard({ item }: ResourceItemCardProps): React.JSX.Element {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-  const images: LightboxImage[] = (item.images ?? []).map((path) => ({
-    src: resolveResourceImage(path) ?? '',
-    alt: `${item.title} image`,
-  }));
+  const images = toLightboxImages(item);
   const links = item.links ?? [];
 
   return (

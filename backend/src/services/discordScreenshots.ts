@@ -34,6 +34,21 @@ function isImageAttachment(attachment: Attachment): boolean {
   return /\.(png|jpe?g|gif|webp)$/i.test(attachment.name ?? "");
 }
 
+/**
+ * The storage path is derived from the Discord message id, so a retry of a
+ * message whose row insert failed re-uploads the same path. Storage answers
+ * 409 for that; the object already holds this message's file, so the retry
+ * should carry on to the insert rather than strand the screenshot.
+ */
+function isAlreadyExistsError(error: {
+  message: string;
+  statusCode?: string | number;
+}): boolean {
+  return (
+    String(error.statusCode) === "409" || /already exists/i.test(error.message)
+  );
+}
+
 function sanitizeFileName(name: string): string {
   return name.replace(/[^a-zA-Z0-9._-]/g, "_");
 }
@@ -66,7 +81,7 @@ async function uploadAttachment(
       upsert: false,
     });
 
-  if (error)
+  if (error && !isAlreadyExistsError(error))
     throw new Error(`Failed to upload screenshot to storage: ${error.message}`);
   return path;
 }
@@ -94,7 +109,7 @@ async function uploadImgurImage(
       upsert: false,
     });
 
-  if (error)
+  if (error && !isAlreadyExistsError(error))
     throw new Error(
       `Failed to upload imgur screenshot to storage: ${error.message}`
     );

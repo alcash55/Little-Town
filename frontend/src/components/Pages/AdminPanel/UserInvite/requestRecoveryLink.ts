@@ -4,10 +4,14 @@ import { getApiOrigin } from '../../../../utils/getApiOrigin';
 const HTTP_FORBIDDEN = 403;
 const HTTP_TOO_MANY_REQUESTS = 429;
 
-function failureMessage(status: number): string {
+const ADMIN_BLOCKED_CODE = 'RECOVERY_ADMIN_BLOCKED';
+
+function failureMessage(status: number, adminBlocked: boolean): string {
   switch (status) {
     case HTTP_FORBIDDEN:
-      return 'Sign in as a real admin to issue recovery links.';
+      return adminBlocked
+        ? 'Admins cannot issue recovery links for another admin account.'
+        : 'Sign in as a real admin to issue recovery links.';
     case HTTP_TOO_MANY_REQUESTS:
       return 'Too many links. Try again in 15 minutes.';
     default:
@@ -16,6 +20,7 @@ function failureMessage(status: number): string {
 }
 
 interface RecoveryBody {
+  code?: unknown;
   data?: { url?: unknown } | null;
 }
 
@@ -26,7 +31,7 @@ export async function requestRecoveryLink(username: string, confirmed: boolean):
     body: JSON.stringify({ username, confirm: confirmed }),
   });
   const result: RecoveryBody | null = await response.json();
-  if (!response.ok) throw new Error(failureMessage(response.status));
+  if (!response.ok) throw new Error(failureMessage(response.status, result?.code === ADMIN_BLOCKED_CODE));
   const url = result?.data?.url;
   if (typeof url !== 'string') throw new Error('Unexpected response.');
   return url;

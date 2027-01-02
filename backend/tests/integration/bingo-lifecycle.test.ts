@@ -54,7 +54,13 @@ const notifyMock = mock(
   async (_bingoName: string, _pendingCount: number) => {}
 );
 
+// mock.module lasts for the whole bun process, so keep the real exports. A
+// partial module stops later test files from loading routes/admin.ts.
+const discordScreenshots = await import(
+  "../../src/services/discordScreenshots.js"
+);
 mock.module("../../src/services/discordScreenshots.js", () => ({
+  ...discordScreenshots,
   notifyBingoEndedWithPendingScreenshots: notifyMock,
 }));
 

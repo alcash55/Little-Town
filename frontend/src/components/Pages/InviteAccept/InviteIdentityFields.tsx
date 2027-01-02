@@ -1,6 +1,9 @@
 import { TextField } from '@mui/material';
+import { describedBy } from '../../../utils/formA11y';
 
 interface InviteIdentityFieldsProps {
+  /** Id of the error message that rejects the username, or null when it is not rejected. */
+  usernameError: string | null;
   username: string;
   nickname: string;
   onUsername: (value: string) => void;
@@ -8,6 +11,7 @@ interface InviteIdentityFieldsProps {
 }
 
 export function InviteIdentityFields({
+  usernameError,
   username,
   nickname,
   onUsername,
@@ -25,7 +29,15 @@ export function InviteIdentityFields({
         required
         autoFocus
         autoComplete="username"
-        slotProps={{ htmlInput: { minLength: 3, maxLength: 32 } }}
+        error={usernameError !== null}
+        slotProps={{
+          htmlInput: {
+            minLength: 3,
+            maxLength: 32,
+            // Passing aria-describedby replaces MUI's own, so the hint is listed again.
+            'aria-describedby': describedBy('invite-username-helper-text', usernameError),
+          },
+        }}
         helperText="3-32 characters: letters, numbers, underscores, periods, hyphens"
       />
       <TextField

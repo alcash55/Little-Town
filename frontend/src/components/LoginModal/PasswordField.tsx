@@ -5,11 +5,19 @@ import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import { loginFieldSx, loginLabelSx } from './loginFieldStyles';
 
 interface PasswordFieldProps {
+  /** Id of the error message that describes this field, or null when there is none. */
+  errorId: string | null;
+  invalid: boolean;
   value: string;
   onChange: (value: string) => void;
 }
 
-export function PasswordField({ value, onChange }: PasswordFieldProps): React.JSX.Element {
+export function PasswordField({
+  value,
+  onChange,
+  errorId,
+  invalid,
+}: PasswordFieldProps): React.JSX.Element {
   const [showPassword, setShowPassword] = useState(false);
 
   return (
@@ -22,15 +30,16 @@ export function PasswordField({ value, onChange }: PasswordFieldProps): React.JS
       fullWidth
       size="small"
       autoComplete="current-password"
+      error={invalid}
       sx={loginFieldSx}
       slotProps={{
+        htmlInput: { 'aria-describedby': errorId ?? undefined },
         input: {
           endAdornment: (
             <InputAdornment position="end">
               <IconButton
                 type="button"
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
-                aria-pressed={showPassword}
                 onClick={() => setShowPassword((v) => !v)}
                 onMouseDown={(event) => event.preventDefault()}
                 edge="end"

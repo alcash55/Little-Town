@@ -3,13 +3,12 @@ import {
   AccordionDetails,
   AccordionSummary,
   Stack,
-  Tooltip,
   Typography,
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import StarIcon from '@mui/icons-material/Star';
+import { CaptainStar } from '../../CaptainStar';
 import { appColors } from '../../../layout/Theme';
-import { fmtDate } from './helpers';
+import { syncLabel } from './helpers';
 import { MobileTileRow } from './MobileTileRow';
 import type { PlayerRow, TileInfo } from './useTeamData';
 
@@ -18,16 +17,14 @@ function PlayerHeading({ player }: { player: PlayerRow }): React.JSX.Element {
     <Stack sx={{ width: '100%' }}>
       <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
         {player.isCaptain && (
-          <Tooltip title="Team Captain">
-            <StarIcon sx={{ fontSize: 14, color: '#FFD700', flexShrink: 0 }} />
-          </Tooltip>
+          <CaptainStar label="Team Captain" size={14} />
         )}
         <Typography variant="body2" sx={{ color: appColors.textPrimary, fontWeight: 600 }}>
           {player.rsn}
         </Typography>
       </Stack>
       <Typography variant="caption" sx={{ color: appColors.mutedText }}>
-        {player.snapshotTakenAt ? `Synced ${fmtDate(player.snapshotTakenAt)}` : 'No snapshot yet'}
+        {syncLabel(player, 'Synced ')}
       </Typography>
     </Stack>
   );
@@ -43,6 +40,7 @@ export function MobilePlayerPanel({
   return (
     <Accordion
       disableGutters
+      slotProps={{ heading: { component: 'h2' } }}
       sx={{
         width: '100%',
         bgcolor: 'background.paper',

@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
-import { TextField } from '@mui/material';
+import { MIN_AMOUNT } from './boardTiles';
+import { TileNumberField } from './TileNumberField';
 import type { TileFormState } from './useTileForm';
 
 type Props = Pick<
@@ -18,38 +19,32 @@ export function TileValueField(props: Props): ReactElement {
   switch (props.tileType.name) {
     case 'Kill Count':
       return (
-        <TextField
+        <TileNumberField
           id="kc"
           label="Number of Kills"
-          type="number"
-          required
-          fullWidth
-          value={props.tileKillCount ?? ''}
-          onChange={(e) => props.setTileKillCount(Number(e.target.value))}
+          min={MIN_AMOUNT}
+          value={props.tileKillCount}
+          onChange={props.setTileKillCount}
         />
       );
     case 'Experience':
       return (
-        <TextField
+        <TileNumberField
           id="xp"
           label="Total Experience"
-          type="number"
-          required
-          fullWidth
-          value={props.tileExperience ?? ''}
-          onChange={(e) => props.setTileExperience(Number(e.target.value))}
+          min={MIN_AMOUNT}
+          value={props.tileExperience}
+          onChange={props.setTileExperience}
         />
       );
     case 'Drops':
       return (
-        <TextField
+        <TileNumberField
           id="drops"
           label="How many drops?"
-          type="number"
-          required
-          fullWidth
-          value={props.tileDropsAmount ?? ''}
-          onChange={(e) => props.setTileDropsAmount(Number(e.target.value))}
+          min={MIN_AMOUNT}
+          value={props.tileDropsAmount}
+          onChange={props.setTileDropsAmount}
         />
       );
   }

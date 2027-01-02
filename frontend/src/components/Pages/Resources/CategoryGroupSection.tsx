@@ -26,11 +26,17 @@ export function CategoryGroupSection({
           type="button"
           disableRipple
           onClick={() => onSelect(category.id)}
+          // Browsers leave a half-visible button where it is, which cuts the focus ring
+          // at the rail's edge. The margin keeps the ring and the rail padding in view.
+          onFocus={(event) =>
+            event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+          }
           aria-current={category.id === selectedCategoryId ? 'page' : undefined}
           sx={{
             ...categoryButtonSx(category.id === selectedCategoryId),
             whiteSpace: 'nowrap',
             flexShrink: 0,
+            scrollMargin: '8px',
           }}
         >
           {category.name}

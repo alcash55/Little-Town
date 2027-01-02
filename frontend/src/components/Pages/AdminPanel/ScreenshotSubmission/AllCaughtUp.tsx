@@ -18,7 +18,7 @@ export function AllCaughtUp(): ReactElement {
       }}
     >
       <TaskAltIcon sx={{ fontSize: 56, color: appColors.accent }} />
-      <Typography variant="h3" sx={{ fontSize: 20, color: appColors.textPrimary }}>
+      <Typography variant="h3" component="h2" sx={{ fontSize: 20, color: appColors.textPrimary }}>
         All caught up
       </Typography>
       <Typography variant="body2" sx={{ color: textSecondary, maxWidth: 360 }}>

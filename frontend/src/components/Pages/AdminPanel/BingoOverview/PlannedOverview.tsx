@@ -10,6 +10,7 @@ import type { BingoOverviewState } from './useBingoOverview';
 import { CompactBoard } from './CompactBoard';
 import { OverviewSection } from './OverviewSection';
 import { PlannedSummaryCard } from './PlannedSummaryCard';
+import { StartWaitAlert } from './StartingScoreAlerts';
 import { TeamRoster } from './TeamRoster';
 
 interface PlannedOverviewProps {
@@ -26,6 +27,7 @@ export function PlannedOverview({ bingo, state }: PlannedOverviewProps): ReactEl
 
   return (
     <PageLayout title="Bingo Overview" maxWidth={700}>
+      {bingo.startWait && <StartWaitAlert wait={bingo.startWait} />}
       <Countdown targetDate={startDateObj} label="Time until the bingo" />
       <PlannedSummaryCard bingo={bingo} boardLabel={boardLabel} />
       <OverviewSection icon={<GroupsIcon />} title="Teams">

@@ -19,6 +19,7 @@ export function CategoryContent({
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
       <Typography
         variant="h6"
+        component="h2"
         sx={{ fontFamily: "'DM Sans', sans-serif", fontWeight: 700, color: textPrimary }}
       >
         {category.name}

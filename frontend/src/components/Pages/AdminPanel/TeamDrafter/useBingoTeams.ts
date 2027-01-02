@@ -1,17 +1,22 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { fetchWithAuth } from '../../../../utils/fetchWithAuth';
 import { describeApiError } from '../../../../utils/apiError';
 import { adminUrl, errorText } from './drafterApi';
 import type { BingoTeam } from './drafterTypes';
 
-type BingoOutcome =
-  { kind: 'loaded'; teams: BingoTeam[] } | { kind: 'denied' } | { kind: 'failed'; message: string };
+export type BingoOutcome =
+  | { kind: 'loaded'; teams: BingoTeam[]; hasBingo: boolean }
+  | { kind: 'denied' }
+  | { kind: 'failed'; message: string };
+
+// One array for every failed load, so memos keyed on `teams` stay valid.
+const NO_TEAMS: BingoTeam[] = [];
 
 interface BingoDetailsBody {
   data?: { teamObjects?: BingoTeam[] } | null;
 }
 
-async function fetchBingoTeams(): Promise<BingoOutcome> {
+export async function fetchBingoTeams(): Promise<BingoOutcome> {
   try {
     const res = await fetchWithAuth(adminUrl('/bingo/details'));
     if (!res.ok) {
@@ -22,7 +27,7 @@ async function fetchBingoTeams(): Promise<BingoOutcome> {
     }
     const json: BingoDetailsBody = await res.json();
     const teams = [...(json.data?.teamObjects ?? [])].sort((a, b) => a.sortOrder - b.sortOrder);
-    return { kind: 'loaded', teams };
+    return { kind: 'loaded', teams, hasBingo: Boolean(json.data) };
   } catch (error) {
     return { kind: 'failed', message: errorText(error) };
   }
@@ -30,7 +35,8 @@ async function fetchBingoTeams(): Promise<BingoOutcome> {
 
 export interface BingoTeamsState {
   teams: BingoTeam[];
-  loadingBingo: boolean;
+  /** False once a load finds that nobody has created a bingo. */
+  hasBingo: boolean;
   bingoError: string | null;
   // True when the gating GET (bingo details) 401/403'd. The page shows
   // PageLayout's permission-denied state instead of an empty drafter (same
@@ -38,34 +44,18 @@ export interface BingoTeamsState {
   permissionDenied: boolean;
 }
 
-/**
- * Loads the active bingo's team list once on mount, then hands the teams to
- * `onLoaded` (an empty list when the load failed or was denied, so the player
- * load still runs).
- */
-export function useBingoTeams(onLoaded: (teams: BingoTeam[]) => Promise<void>): BingoTeamsState {
-  const [teams, setTeams] = useState<BingoTeam[]>([]);
-  const [loadingBingo, setLoadingBingo] = useState(true);
-  const [bingoError, setBingoError] = useState<string | null>(null);
-  const [permissionDenied, setPermissionDenied] = useState(false);
-
-  const apply = useCallback(
-    (outcome: BingoOutcome) => {
-      if (outcome.kind === 'loaded') {
-        setPermissionDenied(false);
-        setTeams(outcome.teams);
-      }
-      if (outcome.kind === 'denied') setPermissionDenied(true);
-      if (outcome.kind === 'failed') setBingoError(outcome.message);
-      setLoadingBingo(false);
-      void onLoaded(outcome.kind === 'loaded' ? outcome.teams : []);
-    },
-    [onLoaded],
-  );
-
-  useEffect(() => {
-    void fetchBingoTeams().then(apply);
-  }, [apply]);
-
-  return { teams, loadingBingo, bingoError, permissionDenied };
+/** The active bingo's team list, or why it could not be loaded. */
+export function useBingoTeams(): BingoTeamsState & { applyTeams: (outcome: BingoOutcome) => void } {
+  const [outcome, applyTeams] = useState<BingoOutcome>({
+    kind: 'loaded',
+    teams: [],
+    hasBingo: false,
+  });
+  return {
+    teams: outcome.kind === 'loaded' ? outcome.teams : NO_TEAMS,
+    hasBingo: outcome.kind !== 'loaded' || outcome.hasBingo,
+    bingoError: outcome.kind === 'failed' ? outcome.message : null,
+    permissionDenied: outcome.kind === 'denied',
+    applyTeams,
+  };
 }

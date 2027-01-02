@@ -1,7 +1,7 @@
 /**
  * Direct unit coverage for rateLimitKey's IPv6 fallback (#45). The bump to
  * express-rate-limit 8.x replaced the raw `req.ip` fallback with
- * `ipKeyGenerator`, which collapses an IPv6 address down to its /64 prefix
+ * `ipKeyGenerator`, which collapses an IPv6 address down to its /56 prefix
  * instead of keying on the full 128-bit address — see rateLimitKey.ts's doc
  * comment for why a per-request address otherwise escapes the limit
  * entirely. tests/unit/rateLimitIdentity.test.ts already covers the
@@ -22,18 +22,18 @@ function fakeRequest(ip: string): Request {
 }
 
 describe("rateLimitKey — IPv6 fallback (#45)", () => {
-  test("two different IPv6 addresses in the same /64 share a bucket key", () => {
+  test("two different IPv6 addresses in the same /56 share a bucket key", () => {
     const a = rateLimitKey(
       fakeRequest("2001:db8:1234:5678:aaaa:bbbb:cccc:0001")
     );
     const b = rateLimitKey(
-      fakeRequest("2001:db8:1234:5678:1111:2222:3333:4444")
+      fakeRequest("2001:db8:1234:56ff:1111:2222:3333:4444")
     );
 
     expect(a).toBe(b);
   });
 
-  test("two IPv6 addresses in different /64s get different bucket keys", () => {
+  test("two IPv6 addresses in different /56s get different bucket keys", () => {
     const a = rateLimitKey(fakeRequest("2001:db8:1234:5678::1"));
     const b = rateLimitKey(fakeRequest("2001:db8:1234:9999::1"));
 

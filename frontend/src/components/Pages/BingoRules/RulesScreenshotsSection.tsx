@@ -1,13 +1,17 @@
 import { Box, Link, Typography } from '@mui/material';
-import blastMine from '../../../assets/Images/blastfurnace.png';
-import bankBlock from '../../../assets/Images/screenshotsBlock.png';
-import bankAgility from '../../../assets/Images/screenshotsAgility.png';
+import blastMine from '../../../assets/Images/blastfurnace.webp';
+import bankBlock from '../../../assets/Images/screenshotsBlock.webp';
+import bankAgility from '../../../assets/Images/screenshotsAgility.webp';
 import { RuleScreenshot } from './RuleScreenshot';
 import type { RuleImage } from './ruleImage';
 
 interface RulesSectionProps {
   onEnlarge: (image: RuleImage) => void;
 }
+
+// Intrinsic pixel sizes, so the browser reserves each screenshot's box before it loads.
+const BANK_SIZE = { width: 838, height: 1038 };
+const BLAST_MINE_SIZE = { width: 760, height: 124 };
 
 const STACKING_METHODS = [
   'Dark Essence Blocks',
@@ -18,26 +22,38 @@ const STACKING_METHODS = [
   'Keys',
 ];
 
+function StackingMethodList(): React.JSX.Element {
+  return (
+    <ul>
+      {STACKING_METHODS.map((x) => (
+        <li key={x}>{x}</li>
+      ))}
+    </ul>
+  );
+}
+
 export function RulesScreenshotsSection({ onEnlarge }: RulesSectionProps): React.JSX.Element {
   return (
     <section id="rule-screenshots">
       <Typography variant="h2">Start with a clean slate.</Typography>
       <Typography>Stacking methods are not allowed, including but not limited to:</Typography>
-      <ul>
-        {STACKING_METHODS.map((x) => (
-          <li key={x}>{x}</li>
-        ))}
-      </ul>
+      <StackingMethodList />
       <Typography>
         You must provide screenshots of your open bank, searching for the words "block" and
         "agility". If you have any of these items in your bank, you must end the event with the same
         quantity.
       </Typography>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
-        <RuleScreenshot src={bankBlock} alt="Open bank searched for block" onEnlarge={onEnlarge} />
+        <RuleScreenshot
+          src={bankBlock}
+          alt="Open bank searched for block"
+          {...BANK_SIZE}
+          onEnlarge={onEnlarge}
+        />
         <RuleScreenshot
           src={bankAgility}
           alt="Open bank searched for agility"
+          {...BANK_SIZE}
           onEnlarge={onEnlarge}
         />
       </Box>
@@ -45,7 +61,12 @@ export function RulesScreenshotsSection({ onEnlarge }: RulesSectionProps): React
         Provide a screenshot of yourself at the Blast Mine to ensure no stacked ores for large XP
         drops.
       </Typography>
-      <RuleScreenshot src={blastMine} alt="Blast Mine screenshot example" onEnlarge={onEnlarge} />
+      <RuleScreenshot
+        src={blastMine}
+        alt="Blast Mine screenshot example"
+        {...BLAST_MINE_SIZE}
+        onEnlarge={onEnlarge}
+      />
       <Link href="https://imgur.com/7PiSDtp" target="_blank" rel="noreferrer">
         Open the original Blast Mine example ↗
       </Link>

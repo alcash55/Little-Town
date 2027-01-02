@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material';
-import type { EditingTile, TilePatch } from './boardTiles';
+import { applyEdit, type EditingTile, type TilePatch } from './boardTiles';
 import { EditTileFields } from './EditTileFields';
 import type { AutocompleteData } from './useAutocompleteData';
 
@@ -23,13 +23,19 @@ export function EditTileDialog({
     <Dialog open={!!editingTile} onClose={onCancel} maxWidth="xs" fullWidth>
       <DialogTitle>Edit Tile</DialogTitle>
       <DialogContent>
-        {editingTile && <EditTileFields tile={editingTile.tile} data={data} onChange={onChange} />}
+        {editingTile && <EditTileFields editing={editingTile} data={data} onChange={onChange} />}
       </DialogContent>
       <DialogActions>
-        <Button onClick={onCancel} color="error">
+        {/* error.light: the default red is under 4.5:1 on the dialog. */}
+        <Button onClick={onCancel} color="error" sx={{ color: 'error.light' }}>
           Cancel
         </Button>
-        <Button onClick={onSave} color="success" variant="outlined">
+        <Button
+          onClick={onSave}
+          color="success"
+          variant="outlined"
+          disabled={!editingTile || !applyEdit(editingTile)}
+        >
           Save
         </Button>
       </DialogActions>

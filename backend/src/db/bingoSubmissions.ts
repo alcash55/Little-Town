@@ -1,4 +1,5 @@
 import { getDb } from "./client.js";
+import { AppError } from "../middleware/errorHandler.js";
 
 // -------------------------------------------------------
 // Types
@@ -195,18 +196,55 @@ export async function getSubmissionById(
  * Validates a screenshot-approval `playerId` against the submission's bingo
  * roster (contract 2). Pure over the passed-in roster so it's unit-testable
  * without a DB — route handlers supply the roster via `getBingoPlayers()`.
+ * A player who left the team during the bingo is accepted too, for a drop they
+ * got before the move.
  * Returns null when valid (including `playerId` omitted entirely); an error
  * message otherwise.
  */
 export function validateApprovalPlayerId(
   playerId: string | undefined,
   teamId: string,
-  roster: Array<{ id: string; team_id: string | null }>
+  roster: Array<{
+    id: string;
+    team_id: string | null;
+    formerTeamIds?: string[];
+  }>
 ): string | null {
   if (playerId === undefined) return null;
   const player = roster.find((p) => p.id === playerId);
-  if (!player || player.team_id !== teamId) {
+  if (
+    !player ||
+    (player.team_id !== teamId && !player.formerTeamIds?.includes(teamId))
+  ) {
     return "playerId must be a registered player on the given team";
+  }
+  return null;
+}
+
+/**
+ * Checks that a reviewer-supplied tile and team belong to the submission's
+ * own bingo. Ids are compared in JS against that bingo's rows rather than
+ * queried by id, so a malformed id is a clean "not found" instead of a
+ * Postgres uuid cast error. Returns null when both are valid.
+ */
+export async function validateSubmissionTarget(
+  bingoId: string,
+  tileId: string,
+  teamId: string
+): Promise<string | null> {
+  const db = getDb();
+  const [tiles, teams] = await Promise.all([
+    db.from("bingo_board_tiles").select("id").eq("bingo_id", bingoId),
+    db.from("bingo_teams").select("id").eq("bingo_id", bingoId),
+  ]);
+  if (tiles.error) throw new Error(tiles.error.message);
+  if (teams.error) throw new Error(teams.error.message);
+
+  if (!(tiles.data ?? []).some((t) => t.id === tileId)) {
+    return "tileId must be a tile on this submission's bingo board";
+  }
+  if (!(teams.data ?? []).some((t) => t.id === teamId)) {
+    return "teamId must be a team in this submission's bingo";
   }
   return null;
 }
@@ -293,6 +331,20 @@ export function buildBoardTileCompletion<
   }));
 }
 
+/**
+ * Review writes must only move a row that is still 'pending'. The routes
+ * check status first, but two admins on the same queue item both pass that
+ * check; this makes the UPDATE itself the guard so the loser gets a 409
+ * instead of overwriting the winner's decision.
+ */
+function notPendingError(id: string): AppError {
+  return new AppError(
+    `Submission ${id} is no longer pending, so it cannot be reviewed again`,
+    409,
+    "SUBMISSION_NOT_PENDING"
+  );
+}
+
 export async function approveSubmission(
   id: string,
   input: {
@@ -316,11 +368,13 @@ export async function approveSubmission(
       reviewed_at: new Date().toISOString(),
     })
     .eq("id", id)
+    .eq("status", "pending")
     .select("*")
-    .single();
+    .maybeSingle();
 
-  if (error || !data)
-    throw new Error(`Failed to approve submission: ${error?.message}`);
+  if (error)
+    throw new Error(`Failed to approve submission: ${error.message}`);
+  if (!data) throw notPendingError(id);
   return data as BingoSubmission;
 }
 
@@ -336,9 +390,9 @@ export async function approveSubmission(
  * that route's doc comment in routes/admin.ts for the full rationale.
  * Always overwrites (same semantics as approveSubmission's own tile_id/
  * team_id write) so re-tagging before a final decision is a normal, safe
- * operation. Callers must verify the submission is still 'pending' first
- * (same pattern as approveSubmission/denySubmission's route-level checks) —
- * this function itself doesn't gate on status.
+ * operation. The UPDATE only matches a 'pending' row and throws a 409
+ * AppError otherwise, so a tag that loses a race with an approval cannot
+ * move the approved row to another tile.
  */
 export async function tagPendingSubmission(
   id: string,
@@ -348,11 +402,12 @@ export async function tagPendingSubmission(
     .from("bingo_submissions")
     .update({ tile_id: input.tileId, team_id: input.teamId })
     .eq("id", id)
+    .eq("status", "pending")
     .select("*")
-    .single();
+    .maybeSingle();
 
-  if (error || !data)
-    throw new Error(`Failed to tag submission: ${error?.message}`);
+  if (error) throw new Error(`Failed to tag submission: ${error.message}`);
+  if (!data) throw notPendingError(id);
   return data as BingoSubmission;
 }
 
@@ -414,11 +469,12 @@ export async function denySubmission(
       reviewed_at: new Date().toISOString(),
     })
     .eq("id", id)
+    .eq("status", "pending")
     .select("*")
-    .single();
+    .maybeSingle();
 
-  if (error || !data)
-    throw new Error(`Failed to deny submission: ${error?.message}`);
+  if (error) throw new Error(`Failed to deny submission: ${error.message}`);
+  if (!data) throw notPendingError(id);
   return data as BingoSubmission;
 }
 

@@ -21,11 +21,11 @@ Admin-only routes at `/api/admin`. All routes require `protect` + `authorize("ad
 - `PUT /bingo/:id` — update a bingo by ID
 - `POST /bingo/details` — create a bingo from the frontend BingoDetails form
 - `GET /bingo/details` — get the current active or draft bingo
-- `POST /bingo/board` — save the tile board for the active bingo
+- `POST /bingo/board` — save the tile board for the active bingo. Every tile needs `points` of 0 or more; a blank answers 400. So does a missing or 0 amount for its type (`killCount`, `experience` or `dropsAmount`)
 - `PUT /bingo/board` — replace the tile board for the active bingo
 - `GET /bingo/board` — get the current tile board
 - `GET /bingo/screenshots/pending` — pending Discord screenshot submissions with signed image URLs
-- `POST /bingo/screenshots/:id/approve` — approve a submission; body `{ tileId, teamId, playerId? }`.
+- `POST /bingo/screenshots/:id/approve` — approve a submission; body `{ tileId, teamId, playerId? }`. `playerId` must be on the team now or have left it during the bingo.
   `playerId`, if present, must be a `bingo_players.id` on `teamId` within the submission's bingo (400
   otherwise) and is persisted to `bingo_submissions.player_id`.
 - `POST /bingo/screenshots/:id/deny` — deny a submission
@@ -71,6 +71,9 @@ staying reachable by an admin who is currently impersonating someone else. Mount
 `adminRoutes` for the same reason as `invites.ts`.
 
 ### `onboarding.ts`
+
+`GET /api/onboarding/rsn` returns the RSN linked to the caller's account, or `null`. The setup
+wizard reads it and stays closed for a linked account.
 
 `POST /api/onboarding/rsn` — the onboarding wizard's RSN claim (Sprint 11, Track A frozen
 contract). `protect`-gated (effective-user aware — impersonation applies) plus a per-IP rate

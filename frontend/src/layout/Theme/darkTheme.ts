@@ -36,6 +36,10 @@ export const darkTheme = createTheme({
         a: { color: c.accent },
         ':focus-visible': { outline: `2px solid ${c.accent}`, outlineOffset: 3 },
         '::selection': { background: alpha(c.accent, 0.25) },
+        // The calendar clips its rows (overflow: hidden) flush to the first and last
+        // day, so an outside ring loses its top and bottom. The padding gives it room
+        // and the negative margin keeps the calendar's height.
+        '.MuiDayCalendar-monthContainer': { paddingBlock: '4px', marginBlock: '-4px' },
       },
     },
     MuiButton: {
@@ -56,11 +60,18 @@ export const darkTheme = createTheme({
         },
       },
     },
+    // ButtonBase sets outline: 0, which beats the global :focus-visible rule for
+    // buttons, icon buttons and button-styled links.
+    MuiButtonBase: {
+      styleOverrides: {
+        root: { '&.Mui-focusVisible': { outline: `2px solid ${c.accent}`, outlineOffset: 2 } },
+      },
+    },
     MuiOutlinedInput: {
       styleOverrides: {
         root: {
           backgroundColor: c.background,
-          '& .MuiOutlinedInput-notchedOutline': { borderColor: c.cardBorder },
+          '& .MuiOutlinedInput-notchedOutline': { borderColor: c.inputBorder },
           '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: c.accent },
           '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: c.accent },
           '& input:-webkit-autofill': {
@@ -81,6 +92,8 @@ export const darkTheme = createTheme({
     MuiTab: {
       styleOverrides: {
         root: {
+          // Tabs sit in a scroller that clips overflow, so the ring is drawn inside the tab.
+          '&.Mui-focusVisible': { outlineOffset: -2 },
           textTransform: 'none',
           alignItems: 'flex-start',
           padding: '12px 16px',

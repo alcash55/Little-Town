@@ -71,3 +71,6 @@ e38f19b8041cd948c8f889bd5ee925e8c2fe3136:backend/tests/unit/recoveryDelivery.tes
 6f363b260945554ee0dd8a7c37376b5b73180785:frontend/src/components/Pages/InviteAccept/InvitePasswordField.tsx:generic-password:35
 6f363b260945554ee0dd8a7c37376b5b73180785:frontend/src/components/LoginModal/PasswordField.tsx:generic-password:32
 6f363b260945554ee0dd8a7c37376b5b73180785:frontend/src/components/Pages/AccountRecovery/RecoveryForm.tsx:generic-password:16
+
+# Recovery field ids in #62 follow-up: the value is the DOM id "recovery-password", not a credential.
+92e9aa3e7a759bfd7389ddc72dd652986d5488a8:frontend/src/components/Pages/AccountRecovery/recoveryTypes.ts:generic-password:10

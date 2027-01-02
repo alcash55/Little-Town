@@ -2,7 +2,7 @@ import { Box, Stack, Typography } from '@mui/material';
 import { appColors } from '../../layout/Theme';
 import bandos from '../../assets/Images/bosses/bandos-chestplate.png';
 import ancestral from '../../assets/Images/bosses/ancestral-hat.png';
-import cerberus from '../../assets/Images/bosses/cerberus.png';
+import cerberus from '../../assets/Images/bosses/cerberus.webp';
 
 interface ClanHeroCardProps {
   name: React.ReactNode;

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useEffect, useState } from 'react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { ThemeProvider } from '../../layout/Theme';
 import { AppShell } from './AppShell';
 import { AccountRecovery } from '../Pages/AccountRecovery/AccountRecovery';
@@ -139,4 +139,141 @@ it('keeps the reset confirmation when the reset signs the member out', async () 
   view.rerender(page());
   expect(screen.getByText(/Your password has changed/)).toBeTruthy();
   expect(screen.queryByLabelText(/^Email/)).toBeNull();
+});
+
+describe('focus after a route change', () => {
+  const routed = () => (
+    <ThemeProvider>
+      <MemoryRouter initialEntries={['/']}>
+        <Routes>
+          <Route element={<AppShell />}>
+            <Route index element={<Link to="/next">Go next</Link>} />
+            <Route path="next" element={<p>Next page</p>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </ThemeProvider>
+  );
+
+  it('does not steal focus on first load', () => {
+    render(routed());
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('moves focus to the main region when navigation changes the page', async () => {
+    render(routed());
+    const link = screen.getByRole('link', { name: 'Go next' });
+    link.focus();
+    fireEvent.click(link);
+    await screen.findByText('Next page');
+    // The link that held focus is gone, so keyboard and screen reader users
+    // would otherwise restart from the top of the document.
+    await waitFor(() => expect(document.activeElement?.id).toBe('main-content'));
+  });
+
+  // A page that stays mounted across the change (a 404 followed by another 404)
+  // leaves the clicked link in the DOM, so "is focus inside main" cannot tell
+  // a stale focus from one the page chose.
+  describe('when the focused element survives the route change', () => {
+    const staying = (extra: React.ReactNode = null, start = '/missing') => (
+      <ThemeProvider>
+        <MemoryRouter initialEntries={[start]}>
+          <Routes>
+            <Route element={<AppShell />}>
+              <Route
+                path="*"
+                element={
+                  <>
+                    <Link to="/elsewhere">Go home</Link>
+                    {extra}
+                  </>
+                }
+              />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </ThemeProvider>
+    );
+
+    it('moves focus to the main region instead of leaving it on the old link', async () => {
+      render(staying());
+      const link = screen.getByRole('link', { name: 'Go home' });
+      link.focus();
+      fireEvent.click(link);
+      await waitFor(() => expect(document.activeElement?.id).toBe('main-content'));
+    });
+
+    it('keeps a field the new page focused itself', async () => {
+      function Field() {
+        const { pathname } = useLocation();
+        return pathname === '/elsewhere' ? <input aria-label="Search" autoFocus /> : null;
+      }
+      render(staying(<Field />));
+      const link = screen.getByRole('link', { name: 'Go home' });
+      link.focus();
+      fireEvent.click(link);
+      const field = await screen.findByLabelText('Search');
+      await waitFor(() => expect(document.activeElement).toBe(field));
+    });
+
+    it('keeps focus inside an open dialog', () => {
+      function Navigator() {
+        const navigate = useNavigate();
+        return (
+          <button hidden onClick={() => void navigate('/elsewhere')}>
+            Redirect
+          </button>
+        );
+      }
+      render(
+        <ThemeProvider>
+          <MemoryRouter initialEntries={['/missing']}>
+            <Navigator />
+            <Routes>
+              <Route element={<AppShell />}>
+                <Route path="*" element={<Link to="/elsewhere">Go home</Link>} />
+              </Route>
+            </Routes>
+            <div role="dialog" aria-label="Sign in">
+              <button>Dialog button</button>
+            </div>
+          </MemoryRouter>
+        </ThemeProvider>,
+      );
+      const button = screen.getByRole('button', { name: 'Dialog button' });
+      button.focus();
+      // A navigation the dialog's user did not ask for, such as a session-expiry redirect.
+      fireEvent.click(screen.getByText('Redirect', { selector: 'button' }));
+      expect(document.activeElement).toBe(button);
+    });
+
+    it('does not move focus for a hash or query change', async () => {
+      render(
+        <ThemeProvider>
+          <MemoryRouter initialEntries={['/missing']}>
+            <Routes>
+              <Route element={<AppShell />}>
+                <Route
+                  path="*"
+                  element={
+                    <>
+                      <Link to="/missing?tab=2">Query</Link>
+                      <Link to="/missing#section">Hash</Link>
+                    </>
+                  }
+                />
+              </Route>
+            </Routes>
+          </MemoryRouter>
+        </ThemeProvider>,
+      );
+      for (const name of ['Query', 'Hash']) {
+        const link = screen.getByRole('link', { name });
+        link.focus();
+        fireEvent.click(link);
+        await Promise.resolve();
+        expect(document.activeElement).toBe(link);
+      }
+    });
+  });
 });

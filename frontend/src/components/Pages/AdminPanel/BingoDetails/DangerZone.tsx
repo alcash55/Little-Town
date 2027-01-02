@@ -14,7 +14,7 @@ export function DangerZone({ onDelete }: { onDelete: () => void }): ReactElement
         p: 2,
       }}
     >
-      <Typography variant="body2" sx={{ color: 'error.main', fontWeight: 700, mb: 1 }}>
+      <Typography variant="body2" sx={{ color: 'error.light', fontWeight: 700, mb: 1 }}>
         Danger zone
       </Typography>
       <Typography variant="body2" sx={{ color: appColors.textSecondary, mb: 1.5 }}>

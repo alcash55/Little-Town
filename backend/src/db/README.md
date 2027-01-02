@@ -36,7 +36,7 @@ All database operations for user data. Exports:
 - `loginUser` — verify credentials and return a safe user object (no password hash)
 - `findUserById` — look up a user by UUID, used by the auth middleware on every protected request
   (and by impersonation to resolve `X-Impersonate-User-Id`)
-- `hashPassword` — hash a plain text password with bcrypt before storing
+- `hashPassword` — hash a plain text password with bcrypt before storing (callers validate with `newPasswordSchema` from `lib/passwordPolicy.ts` first)
 - `listUsers` — every user as `{ id, label, role }` for the impersonation picker (`GET
 /api/admin/users`); `label` is nickname-or-username, the same display-name fallback the app bar
   uses
@@ -54,7 +54,15 @@ via the `accept_invite` Postgres function).
 `getTeamXpHistory(bingoId, teams)` — per-team daily XP-gained series for the BingoScores chart
 (`GET /api/bingo/team-xp-history`, Sprint 6, Track A item 3), sourced from
 `bingo_player_hiscore_history`. Bucketing/carry-forward rules are documented in the file's header
-comment.
+comment. `buildTeamXpHistory` holds those rules without the database, for unit tests.
+
+### `teamChanges.ts`
+
+Reads `bingo_player_team_changes`, the scores a player had each time they left a team during a
+bingo. A database trigger writes the rows.
+
+- `getTeamChanges(bingoId)` returns them per player, oldest first, for scoring
+- `getFormerTeamIds(bingoId)` returns the teams each player left, for drop attribution
 
 ### `bingoSubmissions.ts`
 

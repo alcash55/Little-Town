@@ -6,7 +6,11 @@ import {
   resolveRsnChangeAutoRename,
   RsnChangeSource,
 } from "../db/rsnChangeLog.js";
-import { updatePlayerRsn, updateSideAccountRsn } from "../db/players.js";
+import {
+  findRenameCollisionReason,
+  updatePlayerRsn,
+  updateSideAccountRsn,
+} from "../db/players.js";
 import { hiscores } from "./hiscores.js";
 import { HiscoreData } from "../types/index.js";
 
@@ -249,6 +253,15 @@ async function checkRsnChangeForSubject(
 
     if (renameResult) {
       try {
+        // WOM treats case, spaces, underscores and hyphens as one name, so a
+        // rename can land on another account of the same player under a
+        // different spelling. Refuse it: that would count the gains twice.
+        // Throwing sends it down the same unresolved path as a 23505.
+        const collision = await findRenameCollisionReason(
+          { kind: subject.kind, id: subject.id },
+          renameResult.newRsn
+        );
+        if (collision) throw new Error(collision);
         if (subject.kind === "player")
           await updatePlayerRsn(subject.id, subject.rsn, renameResult.newRsn);
         else await updateSideAccountRsn(subject.id, renameResult.newRsn);

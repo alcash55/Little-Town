@@ -13,7 +13,7 @@ const ResourcesStep = ({ onNavigateAway }: Props): React.JSX.Element => {
   return (
     <Stack spacing={2} sx={{ alignItems: 'center', textAlign: 'center', py: 2 }}>
       <DriveFileMoveIcon sx={{ fontSize: 40, color: appColors.accent }} />
-      <Typography variant="h6" sx={{ color: appColors.textPrimary }}>
+      <Typography variant="h6" component="h3" sx={{ color: appColors.textPrimary }}>
         Tips &amp; strategies
       </Typography>
       <Typography variant="body2" sx={{ color: appColors.textSecondary, maxWidth: 380 }}>
@@ -28,7 +28,6 @@ const ResourcesStep = ({ onNavigateAway }: Props): React.JSX.Element => {
         }}
         sx={{
           bgcolor: appColors.accent,
-          color: appColors.textPrimary,
           '&:hover': { bgcolor: appColors.accent, opacity: 0.85 },
         }}
       >

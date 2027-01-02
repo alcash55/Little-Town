@@ -16,7 +16,7 @@ export interface AddPlayersState {
  * WOM name-change lookup before giving up; `reloadPlayers` refreshes the
  * roster afterwards.
  */
-export function useAddPlayers(reloadPlayers: () => Promise<void>): AddPlayersState {
+export function useAddPlayers(reloadPlayers: () => Promise<unknown>): AddPlayersState {
   const [csvInput, setCsvInput] = useState('');
   const [addingPlayers, setAddingPlayers] = useState(false);
   const [addPlayerError, setAddPlayerError] = useState<string | null>(null);

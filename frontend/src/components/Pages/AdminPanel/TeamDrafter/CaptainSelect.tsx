@@ -32,6 +32,7 @@ export function CaptainSelect(props: CaptainSelectProps): ReactElement {
     <FormControl size="small" disabled={teams.length === 0} fullWidth={fullWidth}>
       <Select
         displayEmpty
+        SelectDisplayProps={{ 'aria-label': `Captain for ${player.rsn}` }}
         value={player.captain_team_id ?? ''}
         onChange={(e) => {
           const value = e.target.value;

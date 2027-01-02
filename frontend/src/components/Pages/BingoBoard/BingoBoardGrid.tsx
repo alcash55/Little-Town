@@ -1,5 +1,6 @@
 import type { Ref } from 'react';
 import { Box } from '@mui/material';
+import { useDocumentTitle } from '../../../utils/useDocumentTitle';
 import { BingoBoardHeader } from './BingoBoardHeader';
 import { BingoTileGrid } from './BingoTileGrid';
 import type { ActiveBingoBoard } from './useBingoBoard';
@@ -18,6 +19,7 @@ export function BingoBoardGrid({
   tileSize,
   containerRef,
 }: BingoBoardGridProps): React.JSX.Element {
+  useDocumentTitle('Bingo Board');
   const { bingo, myTeam, tiles } = board;
   const completedCount = tiles.filter((tile) => tile.completedByMyTeam).length;
 

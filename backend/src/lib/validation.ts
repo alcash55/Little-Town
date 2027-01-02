@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction, RequestHandler } from "express";
 import { z, ZodTypeAny } from "zod";
+import { newPasswordSchema } from "./passwordPolicy.js";
 
 /**
  * Validates req.body against a zod schema. Replaces req.body with the parsed
@@ -20,6 +21,68 @@ export function validateBody(schema: ZodTypeAny): RequestHandler {
 }
 
 // -------------------------------------------------------
+// Bingo date order, shared by create, update, and clone. Dates stay loose
+// strings (no ISO regex), but a value that does not parse, or an end that is
+// not after the start, is rejected here instead of being stored. A date left
+// out is skipped: an update may send only one of the two.
+// -------------------------------------------------------
+
+function checkDateOrder(
+  dates: { start?: string; end?: string },
+  names: { start: string; end: string },
+  ctx: z.RefinementCtx
+): void {
+  const times: Record<"start" | "end", number | null> = {
+    start: null,
+    end: null,
+  };
+  for (const key of ["start", "end"] as const) {
+    const value = dates[key];
+    if (!value) continue;
+    const time = Date.parse(value);
+    if (Number.isNaN(time)) {
+      ctx.addIssue({
+        code: "custom",
+        path: [names[key]],
+        message: `${names[key]} must be a valid date`,
+      });
+      return;
+    }
+    times[key] = time;
+  }
+  if (times.start !== null && times.end !== null && times.end <= times.start) {
+    ctx.addIssue({
+      code: "custom",
+      path: [names.end],
+      message: `${names.end} must be after ${names.start}`,
+    });
+  }
+}
+
+export function pastStartMessage(
+  start: string | undefined,
+  name: string
+): string | null {
+  return start && Date.parse(start) <= Date.now()
+    ? `${name} is in the past. Check the date and time.`
+    : null;
+}
+
+/**
+ * For new bingos only. The snapshot cron starts any draft whose start has
+ * passed, so a past start would launch the bingo before it is set up. The
+ * update route checks this itself: only it knows whether the bingo is a draft.
+ */
+function checkStartNotPast(
+  start: string | undefined,
+  name: string,
+  ctx: z.RefinementCtx
+): void {
+  const message = pastStartMessage(start, name);
+  if (message) ctx.addIssue({ code: "custom", path: [name], message });
+}
+
+// -------------------------------------------------------
 // Bingo details (POST /bingo/details)
 // -------------------------------------------------------
 
@@ -36,6 +99,9 @@ export const bingoDetailsSchema = z.object({
       { message: "Team names must be unique" }
     )
     .optional(),
+}).superRefine((v, ctx) => {
+  checkDateOrder(v, { start: "start", end: "end" }, ctx);
+  checkStartNotPast(v.start, "start", ctx);
 });
 
 // -------------------------------------------------------
@@ -60,13 +126,28 @@ export const bingoUpdateSchema = z.object({
       { message: "Team names must be unique" }
     )
     .optional(),
-});
+}).superRefine((v, ctx) =>
+  checkDateOrder(
+    { start: v.startDate, end: v.endDate },
+    { start: "startDate", end: "endDate" },
+    ctx
+  )
+);
 
 // -------------------------------------------------------
 // Board tiles (POST/PUT /bingo/board)
 // -------------------------------------------------------
 
 const boardTileTypes = ["Kill Count", "Experience", "Drops"] as const;
+
+/** The one amount each tile type counts toward, and what to call it in an error. */
+export const boardTileAmounts = {
+  "Kill Count": { field: "killCount", label: "kill count" },
+  Experience: { field: "experience", label: "XP" },
+  Drops: { field: "dropsAmount", label: "drops amount" },
+} as const;
+
+const pointsMessage = "Every tile needs points: a whole number of 0 or more";
 
 export const boardTileSchema = z
   .object({
@@ -75,12 +156,24 @@ export const boardTileSchema = z
       .string()
       .min(1, "Tile task is required")
       .max(100, "Tile task must be 100 characters or fewer"),
-    points: z.number(),
-    killCount: z.number().optional(),
-    experience: z.number().optional(),
-    dropsAmount: z.number().optional(),
+    points: z.number(pointsMessage).int(pointsMessage).min(0, pointsMessage),
+    killCount: z.unknown().optional(),
+    experience: z.unknown().optional(),
+    dropsAmount: z.unknown().optional(),
   })
-  .passthrough(); // tile metadata is stored as-is; only validate the fields we rely on
+  .passthrough() // tile metadata is stored as-is; only validate the fields we rely on
+  // Only the amount the tile's own type uses is needed. It becomes the target,
+  // and a target of 0 would complete the tile for every team at once.
+  .superRefine((tile, ctx) => {
+    const { field, label } = boardTileAmounts[tile.type];
+    const amount = tile[field];
+    if (Number.isInteger(amount) && Number(amount) >= 1) return;
+    ctx.addIssue({
+      code: "custom",
+      path: [field],
+      message: `Enter the ${label} for "${tile.task}": a whole number of 1 or more`,
+    });
+  });
 
 export const boardTilesSchema = z.array(boardTileSchema);
 
@@ -88,12 +181,24 @@ export const boardTilesSchema = z.array(boardTileSchema);
 // Draft assignments (POST /bingo/draft)
 // -------------------------------------------------------
 
+// A malformed id would otherwise reach Postgres as a failed uuid cast and
+// surface as a 500; reject it here as a 400 instead.
+const teamIdMessage = "teamId must be a valid UUID";
+
 export const draftAssignmentsSchema = z.array(
   z.object({
     rsn: z.string().min(1, "RSN is required"),
-    teamId: z.string().nullable(),
+    teamId: z.guid(teamIdMessage).nullable(),
   })
 );
+
+export const teamAssignmentSchema = z.object({
+  teamId: z.guid(teamIdMessage).nullish(),
+});
+
+export const captainAssignmentSchema = z.object({
+  captainTeamId: z.guid("captainTeamId must be a valid UUID").nullish(),
+});
 
 // -------------------------------------------------------
 // Player registration (POST /bingo/players)
@@ -101,7 +206,7 @@ export const draftAssignmentsSchema = z.array(
 
 export const playerRegistrationSchema = z.object({
   rsn: z.string().min(1, "RSN is required"),
-  teamId: z.string().optional(),
+  teamId: z.guid(teamIdMessage).optional(),
 });
 
 // -------------------------------------------------------
@@ -178,7 +283,7 @@ export const inviteAcceptSchema = z.object({
       /^[a-zA-Z0-9_.-]+$/,
       "Username may only contain letters, numbers, underscores, periods, and hyphens"
     ),
-  password: z.string().min(8, "Password must be at least 8 characters"),
+  password: newPasswordSchema,
   nickname: z.string().min(1).max(50).optional(),
 });
 
@@ -223,6 +328,13 @@ export const bingoCloneSchema = z.object({
   name: z.string().min(1, "Bingo name is required"),
   startDate: z.string().min(1, "startDate is required"),
   endDate: z.string().min(1, "endDate is required"),
+}).superRefine((v, ctx) => {
+  checkDateOrder(
+    { start: v.startDate, end: v.endDate },
+    { start: "startDate", end: "endDate" },
+    ctx
+  );
+  checkStartNotPast(v.startDate, "startDate", ctx);
 });
 
 // -------------------------------------------------------

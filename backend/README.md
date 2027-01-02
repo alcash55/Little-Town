@@ -312,6 +312,122 @@ All admin routes require a valid JWT with role `admin` or `moderator`.
 | POST   | `/api/admin/bingo/screenshots/:id/approve` | admin, moderator | Approve a submission; body `{ tileId, teamId }` (admin assigns which tile/team it counts for) |
 | POST   | `/api/admin/bingo/screenshots/:id/deny`    | admin, moderator | Deny a submission                                                                             |
 
+### Starting scores
+
+A bingo starts only when every main and side account has a starting score that
+was fetched during that attempt. Otherwise it stays a draft, and
+`bingos.start_waiting_for` lists the accounts that did not load.
+
+- The cron tries a due bingo again every 5 minutes, and never forces a start.
+- `POST /api/admin/bingo/activate` answers 422 with the account names. An API
+  caller can still pass `{ "force": true }`. The app never does.
+- A bingo whose end date has also passed is not started. It needs new dates.
+- Once a bingo runs, every cron tick takes a starting score for accounts without
+  one, such as someone who joined while the hiscores were down. Only play after
+  that score counts.
+
+Admins see the reason as `bingo.startWait` and `bingo.missingBaselines` on
+`GET /api/admin/bingo/details` and `/bingo/latest`. Apply migration
+`20261225000100_bingo_start_wait.sql` before the backend rollout.
+
+### Side account links
+
+An account belongs to at most one player in a bingo, as a main or as a side
+account, because its gains would count for both. Capitalization, spaces,
+underscores and hyphens do not make a different name. Database triggers refuse
+the second link, registration or rename, and refuse a second user claiming
+another spelling of a claimed name. The API answers 409, names the player who
+holds the account and says an admin has to remove it. The rule is per bingo,
+because every bingo registers its players again.
+
+Apply migrations `20261225000200_account_link_conflict.sql` and
+`20261225000400_one_player_per_account.sql`, in that order, before the backend
+rollout.
+
+Links made before the migrations stay as they are. List every account that more
+than one player holds, with the players who hold it:
+
+```sql
+WITH held AS (
+  SELECT bingo_id, id AS player_id, rsn::text AS player, rsn::text AS account, 'main' AS kind
+  FROM bingo_players
+  UNION ALL
+  SELECT p.bingo_id, p.id, p.rsn::text, s.rsn, 'side account'
+  FROM bingo_player_side_accounts s
+  JOIN bingo_players p ON p.id = s.player_id
+)
+SELECT b.name AS bingo,
+       lower(btrim(regexp_replace(h.account, '[-_\s\u00A0]+', ' ', 'g'))) AS account,
+       count(DISTINCT h.player_id)::int AS players,
+       string_agg(h.player || ' (' || h.kind || ')', ', ' ORDER BY h.player) AS held_by
+FROM held h
+JOIN bingos b ON b.id = h.bingo_id
+GROUP BY b.id, b.name, 2
+HAVING count(DISTINCT h.player_id) > 1
+ORDER BY 1, 2;
+```
+
+List names that more than one user claimed:
+
+```sql
+SELECT lower(btrim(regexp_replace(c.rsn_normalized, '[-_\s\u00A0]+', ' ', 'g'))) AS account,
+       count(*)::int AS users,
+       string_agg(u.username, ', ' ORDER BY c.claimed_at) AS claimed_by
+FROM rsn_claims c
+JOIN users u ON u.id = c.user_id
+GROUP BY 1
+HAVING count(*) > 1
+ORDER BY 1;
+```
+
+An admin resolves one in the Team Drafter, once the players agree who owns the
+account:
+
+- Held as a side account: open the side accounts of the wrong player and remove
+  it there.
+- Two players with spellings of one main: remove the wrong player from the
+  bingo. This deletes that player's scores, so export or note them first.
+- Claimed by two users: release the wrong claim on the RSN claims tab.
+
+Team Drafter only edits the current bingo. Duplicates in finished bingos change
+no future score and can stay.
+
+### Team changes during a bingo
+
+When a player leaves a team after the start, a database trigger saves the scores
+of their main and side accounts in `bingo_player_team_changes`. Gains up to that
+point stay with the old team, and later gains go to the new one. This covers one
+assignment, a whole draft, "Reset Teams", a new captain, and a deleted team.
+
+- Tiles, team points, the XP chart, and Team Data all use the same split.
+- An approved drop keeps the team it was approved for. Reviewers can still pick a
+  player who left, for a drop from before the move.
+- XP and kills gained without a team count for the next team the player joins.
+- The API loads fresh hiscores right before a move, for at most 20 seconds. An
+  account that does not load is split at its last saved score.
+- Points earned for a team that is deleted belong to nobody.
+- Moves made before the migration were not recorded, so they cannot be split.
+
+Apply migration `20261225000300_team_change_scores.sql` before the backend
+rollout.
+
+### Last score refresh
+
+When a bingo ends, by its end date, "End early", or a status edit, a database
+trigger records a refresh request on the bingo row in the same write.
+`src/services/finalScoreRefresh.ts` then loads every main and side account once
+more, using only hiscores fetched after the end.
+
+- Accounts that fail are tried again on the next ticks, three attempts in total.
+- After one hour, or the third attempt, the scores are final. Accounts that never
+  loaded keep their last saved score and are listed in `final_refresh_missing`.
+- A server that was asleep for more than an hour past the end skips the refresh,
+  because hiscores would then include play from after the event.
+- The attempt count is on the bingo row, so a restart continues where it stopped.
+
+`GET /api/admin/bingo/latest` returns this as `bingo.finalRefresh`. Apply migration
+`20261225000000_final_score_refresh.sql` before running the updated backend.
+
 ### Hiscore history retention
 
 The existing 20-minute stats cron and server boot lifecycle check delete
@@ -526,4 +642,5 @@ issue a single-use link for email-less accounts from User invites.
 Apply `20261023000000_account_recovery.sql` before backend rollout.
 Email delivery requires both `RECOVERY_DELIVERY_URL` and
 `RECOVERY_DELIVERY_SECRET`; leave them unset to disable sending.
-See [configuration, API limits, and acceptance](../docs/account-recovery.md).
+See [email setup](../docs/recovery-email-setup.md) and
+[configuration, API limits, and acceptance](../docs/account-recovery.md).

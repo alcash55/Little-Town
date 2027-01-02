@@ -50,6 +50,7 @@ import {
   type BingoPlayer,
   type PlayerSnapshot,
 } from "../db/players.js";
+import { getTeamChanges, type TeamChangeScores } from "../db/teamChanges.js";
 
 // -------------------------------------------------------
 // Types
@@ -73,6 +74,11 @@ export interface SnapshotLike {
 export interface AccountSnapshots {
   start: SnapshotLike | null;
   current: SnapshotLike | null;
+  /**
+   * This account's scores each time the player left a team, oldest first.
+   * `teamId` is the team they left, which may have been deleted since.
+   */
+  teamChanges?: Array<{ teamId: string; scores: SnapshotLike | null }>;
 }
 
 export interface EnginePlayer {
@@ -216,54 +222,83 @@ export function resolveTileMetric(
   return null;
 }
 
-/** A single account's delta for a resolved metric. Missing start -> 0 (never negative). */
-function accountMetricDelta(
-  account: AccountSnapshots,
+/** The account's value for a metric, or undefined when it is not in the snapshot. */
+function metricScore(
+  snapshot: SnapshotLike | null,
   metric: ResolvedMetric
-): number {
-  if (!account.current) return 0;
-  if (metric.kind === "skill") {
-    const current = account.current.skills.find(
-      (s) => normalizeTaskText(s.name) === metric.normalizedName
-    );
-    if (!current) return 0;
-    const startXp = account.start?.skills.find(
-      (s) => normalizeTaskText(s.name) === metric.normalizedName
-    )?.xp;
-    const delta = current.xp - (startXp ?? current.xp);
-    return delta > 0 ? delta : 0;
-  }
-  const current = account.current.activities.find(
-    (a) => normalizeTaskText(a.name) === metric.normalizedName
-  );
-  if (!current) return 0;
-  const startKc = account.start?.activities.find(
-    (a) => normalizeTaskText(a.name) === metric.normalizedName
-  )?.kc;
-  const delta = current.kc - (startKc ?? current.kc);
-  return delta > 0 ? delta : 0;
+): number | undefined {
+  return metric.kind === "skill"
+    ? snapshot?.skills.find(
+        (s) => normalizeTaskText(s.name) === metric.normalizedName
+      )?.xp
+    : snapshot?.activities.find(
+        (a) => normalizeTaskText(a.name) === metric.normalizedName
+      )?.kc;
 }
 
-/** A single player's delta for a metric, summed across their main + side accounts. */
+/**
+ * One account's gains since its start snapshot, split by the team the player
+ * was on when they were made. `currentTeamId` gets the gains since the last
+ * team change. Gains made without a team count for the next team they join.
+ *
+ * A metric missing from the start or current snapshot gains nothing. Hiscores
+ * report an unranked metric as -1, which counts as 0. Scores never go down, so
+ * a lower value than one already seen adds nothing and takes nothing away.
+ */
+function accountGains(
+  account: AccountSnapshots,
+  metric: ResolvedMetric,
+  currentTeamId: string | null
+): Array<{ teamId: string | null; gain: number }> {
+  const start = metricScore(account.start, metric);
+  if (start === undefined || metricScore(account.current, metric) === undefined)
+    return [];
+  let reached = Math.max(start, 0);
+  return [
+    ...(account.teamChanges ?? []),
+    { teamId: currentTeamId, scores: account.current },
+  ].map(({ teamId, scores }) => {
+    const score = Math.max(metricScore(scores, metric) ?? reached, reached);
+    const gain = score - reached;
+    reached = score;
+    return { teamId, gain };
+  });
+}
+
+/** Everything a player gained for a metric, for any team, across main + side accounts. */
 export function playerMetricDelta(
   player: EnginePlayer,
   metric: ResolvedMetric
 ): number {
-  return player.accounts.reduce(
-    (sum, account) => sum + accountMetricDelta(account, metric),
-    0
-  );
+  return player.accounts
+    .flatMap((account) => accountGains(account, metric, player.teamId))
+    .reduce((sum, { gain }) => sum + gain, 0);
 }
 
-/** Team-total semantics (contract 1): the sum of every member's delta on this team. */
+/** What a player gained for a metric while on `teamId`, across main + side accounts. */
+export function playerTeamMetricDelta(
+  player: EnginePlayer,
+  teamId: string,
+  metric: ResolvedMetric
+): number {
+  return player.accounts
+    .flatMap((account) => accountGains(account, metric, player.teamId))
+    .reduce((sum, g) => (g.teamId === teamId ? sum + g.gain : sum), 0);
+}
+
+/**
+ * Team-total semantics (contract 1): the sum of what every player gained while
+ * on this team, including players who left it since.
+ */
 export function teamMetricDelta(
   players: EnginePlayer[],
   teamId: string,
   metric: ResolvedMetric
 ): number {
-  return players
-    .filter((p) => p.teamId === teamId)
-    .reduce((sum, p) => sum + playerMetricDelta(p, metric), 0);
+  return players.reduce(
+    (sum, p) => sum + playerTeamMetricDelta(p, teamId, metric),
+    0
+  );
 }
 
 /**
@@ -347,7 +382,9 @@ export function computeCompletion(
 // DB-touching orchestration
 // -------------------------------------------------------
 
-function toSnapshotLike(snapshot: PlayerSnapshot | null): SnapshotLike | null {
+function toSnapshotLike(
+  snapshot: Pick<TeamChangeScores, "skills" | "activities"> | null
+): SnapshotLike | null {
   if (!snapshot) return null;
   return {
     skills: (snapshot.skills ?? []) as SnapshotLike["skills"],
@@ -416,9 +453,10 @@ export interface PlayerRosterEntry {
  * batched load instead of one of them re-querying `getAllPlayerSnapshots`.
  */
 async function loadPlayerRoster(bingoId: string): Promise<PlayerRosterEntry[]> {
-  const [snapshotRows, sideAccountsByPlayer] = await Promise.all([
+  const [snapshotRows, sideAccountsByPlayer, changesByPlayer] = await Promise.all([
     getAllPlayerSnapshots(bingoId),
     getAllSideAccounts(bingoId),
+    getTeamChanges(bingoId),
   ]);
 
   const allSideAccountIds = Object.values(sideAccountsByPlayer).flatMap(
@@ -429,9 +467,18 @@ async function loadPlayerRoster(bingoId: string): Promise<PlayerRosterEntry[]> {
   );
 
   return snapshotRows.map(({ player, start, current }): PlayerRosterEntry => {
+    const changes = changesByPlayer.get(player.id) ?? [];
+    const teamChangesFor = (sideAccountId: string | null) =>
+      changes.map(({ team_id, scores }) => ({
+        teamId: team_id,
+        scores: toSnapshotLike(
+          scores.find((s) => s.side_account_id === sideAccountId) ?? null
+        ),
+      }));
     const mainAccount: AccountSnapshots = {
       start: toSnapshotLike(start),
       current: toSnapshotLike(current),
+      teamChanges: teamChangesFor(null),
     };
     const sideAccounts: AccountSnapshots[] = (
       sideAccountsByPlayer[player.id] ?? []
@@ -440,6 +487,7 @@ async function loadPlayerRoster(bingoId: string): Promise<PlayerRosterEntry[]> {
       return {
         start: toSnapshotLike(pair?.start ?? null),
         current: toSnapshotLike(pair?.current ?? null),
+        teamChanges: teamChangesFor(sideAccount.id),
       };
     });
     return { player, start, current, accounts: [mainAccount, ...sideAccounts] };

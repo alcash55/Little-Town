@@ -6,6 +6,7 @@ import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlined';
 import LinkOffIcon from '@mui/icons-material/LinkOff';
 import { Link as RouterLink } from 'react-router-dom';
 import { appColors } from '../../../layout/Theme';
+import { useDocumentTitle } from '../../../utils/useDocumentTitle';
 import type { InvalidReason } from './inviteTypes';
 
 const REASON_CONTENT: Record<
@@ -47,11 +48,12 @@ interface Props {
  */
 const InviteInvalidState = ({ reason, onOpenLogin }: Props): React.JSX.Element => {
   const content = REASON_CONTENT[reason];
+  useDocumentTitle(content.title);
 
   return (
     <>
       <Box sx={{ color: appColors.textSecondary, fontSize: 64 }}>{content.icon}</Box>
-      <Typography variant="h2" sx={{ fontSize: 24, textAlign: 'center' }}>
+      <Typography variant="h1" sx={{ fontSize: 24, textAlign: 'center' }}>
         {content.title}
       </Typography>
       <Typography variant="body1" sx={{ textAlign: 'center', color: appColors.textSecondary }}>

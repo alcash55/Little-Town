@@ -39,6 +39,8 @@ export interface SideSnapshotResult {
   rsn: string;
   ok: boolean;
   error?: string;
+  /** True when the hiscores have no such name. */
+  notFound?: boolean;
 }
 
 /**
@@ -59,7 +61,8 @@ async function snapshotOneSideAccount(
   sideAccount: SideAccount,
   types: Array<"start" | "current">,
   source: RsnChangeSource,
-  retakeExisting = false
+  retakeExisting = false,
+  notBefore?: Date
 ): Promise<SideSnapshotResult> {
   const base = {
     playerId,
@@ -67,7 +70,7 @@ async function snapshotOneSideAccount(
     rsn: sideAccount.rsn,
   };
   try {
-    const data = await hiscores(sideAccount.rsn);
+    const data = await hiscores(sideAccount.rsn, { notBefore });
     const rsnCheck = await checkSideAccountRsnChange(
       sideAccount,
       Boolean(data),
@@ -82,7 +85,15 @@ async function snapshotOneSideAccount(
       return {
         ...base,
         ok: false,
+        notFound: true,
         error: `Side account "${sideAccount.rsn}" is not ranked on the OSRS hiscores`,
+      };
+    }
+    if (notBefore && effectiveData.updatedAt < notBefore) {
+      return {
+        ...base,
+        ok: false,
+        error: `The hiscores for side account "${sideAccount.rsn}" are out of date`,
       };
     }
     // retakeExisting (TEAM-BRIEF.md Sprint 14, D2 fix; only ever true from an
@@ -130,13 +141,15 @@ export interface SideAccountSnapshotTask {
  * uncoordinated pool).
  *
  * Never throws: per-side-account failures are reported in the returned
- * array, never as a rejection.
+ * array, never as a rejection. With `notBefore`, hiscores fetched earlier than
+ * that count as a failure.
  */
 export async function snapshotSideAccountTasks(
   tasks: SideAccountSnapshotTask[],
   types: Array<"start" | "current">,
   source: RsnChangeSource,
-  retakeExisting = false
+  retakeExisting = false,
+  notBefore?: Date
 ): Promise<SideSnapshotResult[]> {
   if (!tasks.length) return [];
 
@@ -149,7 +162,8 @@ export async function snapshotSideAccountTasks(
         sideAccount,
         types,
         source,
-        retakeExisting
+        retakeExisting,
+        notBefore
       )
   );
 
@@ -196,7 +210,8 @@ export async function snapshotAllSideAccounts(
   players: Pick<BingoPlayer, "id">[],
   types: Array<"start" | "current">,
   source: RsnChangeSource,
-  retakeExisting = false
+  retakeExisting = false,
+  notBefore?: Date
 ): Promise<SideSnapshotResult[]> {
   if (!players.length) return [];
 
@@ -210,5 +225,11 @@ export async function snapshotAllSideAccounts(
         : []
   );
 
-  return snapshotSideAccountTasks(tasks, types, source, retakeExisting);
+  return snapshotSideAccountTasks(
+    tasks,
+    types,
+    source,
+    retakeExisting,
+    notBefore
+  );
 }

@@ -50,6 +50,7 @@ test("relay contract authenticates, refuses redirects and bounds latency without
   expect(requests[0].headers).toEqual({
     "Content-Type": "application/json",
     Authorization: "Bearer local-test-placeholder",
+    "User-Agent": "clan-bingo-backend/1.0",
   });
   expect(JSON.parse(String(requests[0].body)).expiresInMinutes).toBe(60);
   const failed = configuredRecoveryDelivery(async () => ({ ok: false }));

@@ -3,9 +3,26 @@ export type Tile =
   | { type: 'Experience'; task: string; points: number; experience: number }
   | { type: 'Drops'; task: string; points: number; dropsAmount: number };
 
+/** What a number field holds: a number, null once cleared, undefined before anyone typed. */
+export type NumberInput = number | null | undefined;
+
+// The API refuses anything lower too (boardTileSchema in backend/src/lib/validation.ts).
+/** A free space can be worth nothing. */
+export const MIN_POINTS = 0;
+/** A target of 0 would complete the tile for every team at once. */
+export const MIN_AMOUNT = 1;
+
+export function isWholeNumber(value: NumberInput, min: number): value is number {
+  return Number.isInteger(value) && Number(value) >= min;
+}
+
+/** The numbers sit outside the tile because a field can be blank while someone types. */
 export type EditingTile = {
   index: number;
   tile: Tile;
+  points: NumberInput;
+  /** The kill count, XP or drops amount, whichever the tile's type uses. */
+  amount: NumberInput;
 };
 
 export type TileTypeName = Tile['type'];
@@ -22,50 +39,64 @@ export const DEFAULT_TILE_TYPE: TileTypeOption = { name: 'Kill Count', value: 1 
 export interface TileFormValues {
   type: TileTypeName;
   task: string;
-  points: number | undefined;
-  killCount: number | undefined;
-  experience: number | undefined;
-  dropsAmount: number | undefined;
+  points: NumberInput;
+  killCount: NumberInput;
+  experience: NumberInput;
+  dropsAmount: NumberInput;
 }
 
-/** Fields an edit can change; the ones that do not apply to the tile's type are ignored. */
+/** The fields an edit can change. */
 export interface TilePatch {
   task?: string;
-  points?: number;
-  killCount?: number;
-  experience?: number;
-  dropsAmount?: number;
+  points?: NumberInput;
+  amount?: NumberInput;
 }
 
 /** Returns the tile the form describes, or null while a required field is missing. */
 export function buildTile(form: TileFormValues): Tile | null {
-  const { task, points } = form;
-  if (!task || points === undefined) return null;
+  const { task, points, killCount, experience, dropsAmount } = form;
+  if (!task || !isWholeNumber(points, MIN_POINTS)) return null;
   switch (form.type) {
     case 'Kill Count':
-      return form.killCount === undefined
-        ? null
-        : { type: 'Kill Count', task, points, killCount: form.killCount };
+      return isWholeNumber(killCount, MIN_AMOUNT)
+        ? { type: 'Kill Count', task, points, killCount }
+        : null;
     case 'Experience':
-      return form.experience === undefined
-        ? null
-        : { type: 'Experience', task, points, experience: form.experience };
+      return isWholeNumber(experience, MIN_AMOUNT)
+        ? { type: 'Experience', task, points, experience }
+        : null;
     case 'Drops':
-      return form.dropsAmount === undefined
-        ? null
-        : { type: 'Drops', task, points, dropsAmount: form.dropsAmount };
+      return isWholeNumber(dropsAmount, MIN_AMOUNT)
+        ? { type: 'Drops', task, points, dropsAmount }
+        : null;
   }
 }
 
-export function patchTile(tile: Tile, fields: TilePatch): Tile {
-  const task = fields.task ?? tile.task;
-  const points = fields.points ?? tile.points;
+function tileAmount(tile: Tile): number {
   switch (tile.type) {
     case 'Kill Count':
-      return { ...tile, task, points, killCount: fields.killCount ?? tile.killCount };
+      return tile.killCount;
     case 'Experience':
-      return { ...tile, task, points, experience: fields.experience ?? tile.experience };
+      return tile.experience;
     case 'Drops':
-      return { ...tile, task, points, dropsAmount: fields.dropsAmount ?? tile.dropsAmount };
+      return tile.dropsAmount;
+  }
+}
+
+export function startEdit(index: number, tile: Tile): EditingTile {
+  // An old tile can lack its amount. Null shows the error that explains why Save is off.
+  return { index, tile, points: tile.points, amount: tileAmount(tile) ?? null };
+}
+
+/** Returns the edited tile, or null while one of its numbers is not valid. */
+export function applyEdit({ tile, points, amount }: EditingTile): Tile | null {
+  if (!isWholeNumber(points, MIN_POINTS) || !isWholeNumber(amount, MIN_AMOUNT)) return null;
+  switch (tile.type) {
+    case 'Kill Count':
+      return { ...tile, points, killCount: amount };
+    case 'Experience':
+      return { ...tile, points, experience: amount };
+    case 'Drops':
+      return { ...tile, points, dropsAmount: amount };
   }
 }

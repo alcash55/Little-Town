@@ -51,6 +51,7 @@ function tokenFromUrl(url: string): string {
   return match[1];
 }
 
+const validNewPassword = ["correct", "horse", "battery", "staple"].join(" ");
 const createdInviteIds: string[] = [];
 const createdUserIds: string[] = [];
 let server: http.Server;
@@ -206,9 +207,28 @@ describe.skipIf(!suite)(
       await expect(
         acceptInvite("a".repeat(64), {
           username: `Nope${uniqueSuffix()}`,
-          password: "password123",
+          password: validNewPassword,
         })
       ).rejects.toMatchObject({ statusCode: 404 });
+    });
+
+    test("accept route rejects a password under 12 characters or over 72 bytes before spending the invite", async () => {
+      const invite = await createInvite({});
+      createdInviteIds.push(invite.id);
+      const token = tokenFromUrl(invite.url);
+      for (const password of ["elevenchars", "a".repeat(73)]) {
+        const response = await jsonRequest(
+          port,
+          "POST",
+          `/api/invites/${token}/accept`,
+          { body: { username: `Weak${uniqueSuffix()}`, password } }
+        );
+        expect(response.status).toBe(400);
+      }
+      expect(await validateInviteToken(token)).toEqual({
+        valid: true,
+        role: "user",
+      });
     });
 
     test("accepting with a username that's already taken surfaces a 400 duplicate-key error", async () => {
@@ -235,7 +255,7 @@ describe.skipIf(!suite)(
         "POST",
         `/api/invites/${token}/accept`,
         {
-          body: { username: existingUsername, password: "password123" },
+          body: { username: existingUsername, password: validNewPassword },
         }
       );
       expect(response.status).toBe(400);

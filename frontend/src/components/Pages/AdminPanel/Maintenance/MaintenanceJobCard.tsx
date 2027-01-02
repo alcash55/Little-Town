@@ -1,14 +1,6 @@
-import type { ReactElement } from 'react';
+import { useId, type ReactElement } from 'react';
 import { alpha } from '@mui/material/styles';
-import {
-  Alert,
-  Button,
-  Card,
-  CardContent,
-  CircularProgress,
-  Tooltip,
-  Typography,
-} from '@mui/material';
+import { Alert, Button, Card, CardContent, CircularProgress, Typography } from '@mui/material';
 import SyncIcon from '@mui/icons-material/Sync';
 import { appColors } from '../../../../layout/Theme';
 import { textPrimary, textSecondary } from '../TeamDrafter/teamDrafterStyles';
@@ -33,7 +25,7 @@ export type MaintenanceJobCardProps = {
   onRun: () => void;
   onDismissResult: () => void;
   /** Set when the job can't be run right now (e.g. no active bingo) — the
-   * button stays disabled and the reason shows on hover/focus. */
+   * button stays disabled and the reason shows as text under it. */
   disabledReason?: string;
 };
 
@@ -41,19 +33,23 @@ function RunButton({
   running,
   disabled,
   onRun,
+  describedBy,
 }: {
   running: boolean;
   disabled: boolean;
   onRun: () => void;
+  describedBy?: string;
 }): ReactElement {
   return (
     <Button
       variant="outlined"
       disabled={disabled}
+      aria-describedby={describedBy}
       onClick={onRun}
       aria-busy={running}
       startIcon={running ? <CircularProgress size={16} sx={{ color: 'inherit' }} /> : <SyncIcon />}
       sx={{
+        alignSelf: 'flex-start',
         color: appColors.accent,
         borderColor: appColors.accent,
         '&:hover': {
@@ -93,21 +89,28 @@ export function MaintenanceJobCard({
   onDismissResult,
   disabledReason,
 }: MaintenanceJobCardProps): ReactElement {
+  const reasonId = useId();
   return (
     <Card sx={{ width: '100%', maxWidth: 420, display: 'flex', flexDirection: 'column' }}>
       <CardContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, flexGrow: 1 }}>
-        <Typography variant="h3" sx={{ fontSize: 18, color: textPrimary }}>
+        <Typography variant="h3" component="h2" sx={{ fontSize: 18, color: textPrimary }}>
           {job.name}
         </Typography>
         <Typography variant="body2" sx={{ color: textSecondary }}>
           {job.description}
         </Typography>
 
-        <Tooltip title={disabledReason ?? ''} disableHoverListener={!disabledReason} arrow>
-          <span style={{ alignSelf: 'flex-start' }}>
-            <RunButton running={running} disabled={running || !!disabledReason} onRun={onRun} />
-          </span>
-        </Tooltip>
+        <RunButton
+          running={running}
+          disabled={running || !!disabledReason}
+          onRun={onRun}
+          describedBy={disabledReason ? reasonId : undefined}
+        />
+        {disabledReason && (
+          <Typography id={reasonId} variant="caption" sx={{ color: textSecondary }}>
+            {disabledReason}
+          </Typography>
+        )}
 
         {result && <ResultAlert result={result} onDismiss={onDismissResult} />}
       </CardContent>

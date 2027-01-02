@@ -12,12 +12,30 @@ export interface WizardFields {
   endDate: string;
   numberOfTeams: number;
   teamNames: string[];
+  /** False once a bingo has launched, when its start is meant to be in the past. */
+  needsFutureStart: boolean;
 }
 
-export function areDatesValid({ bingoName, startDate, endDate }: WizardFields): boolean {
-  return Boolean(
-    bingoName.trim() && startDate && endDate && new Date(endDate) > new Date(startDate),
-  );
+/** True when both dates are set and the end is strictly after the start. */
+export function isEndAfterStart(startDate: string, endDate: string): boolean {
+  return Boolean(startDate && endDate && new Date(endDate) > new Date(startDate));
+}
+
+/** Why a bingo that has not launched cannot use this start. The server starts a draft whose start has passed. */
+export function pastStartError(startDate: string): string | undefined {
+  return startDate && new Date(startDate).getTime() <= Date.now()
+    ? 'Start is in the past. Check the date and time.'
+    : undefined;
+}
+
+export function areDatesValid({ bingoName, startDate, endDate, needsFutureStart }: WizardFields): boolean {
+  if (needsFutureStart && pastStartError(startDate)) return false;
+  return Boolean(bingoName.trim()) && isEndAfterStart(startDate, endDate);
+}
+
+/** New bingos and saved drafts: the server launches either once its start passes. */
+export function needsFutureStart(isBingo: boolean, status: string | undefined): boolean {
+  return !isBingo || status === 'draft';
 }
 
 export function areTeamsValid({ numberOfTeams, teamNames }: WizardFields): boolean {
@@ -38,6 +56,8 @@ function hasDuplicateTeamNames({ numberOfTeams, teamNames }: WizardFields): bool
 /** The message explaining why the wizard can't move to `next`, or null if it can. */
 export function stepBlockMessage(next: number, fields: WizardFields): string | null {
   if (next > 0 && !areDatesValid(fields)) {
+    const pastStart = fields.needsFutureStart ? pastStartError(fields.startDate) : undefined;
+    if (pastStart) return pastStart;
     return 'Enter a bingo name and choose an end date after the start.';
   }
   if (next > 1 && !areTeamsValid(fields)) return 'Give every team a name before reviewing.';

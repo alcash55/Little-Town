@@ -197,6 +197,8 @@ describe('event date picker integration', () => {
     expect(clone.hasAttribute('disabled')).toBe(true);
     const dialog = screen.getByRole('dialog');
     expect(dialog.querySelectorAll('input[required]')).toHaveLength(3);
+    // Without a year, "Jan 10" typed in December means last January.
+    expect(within(dialog).getAllByRole('spinbutton', { name: 'Year' })).toHaveLength(2);
   });
 
   it('keeps creation disabled with empty required dates', async () => {

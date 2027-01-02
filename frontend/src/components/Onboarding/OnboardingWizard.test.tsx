@@ -36,7 +36,7 @@ it('shows the newly linked team in the same tour after connecting an RSN', async
   render(
     <ThemeProvider>
       <MemoryRouter>
-        <OnboardingWizard open dismissable={false} onFinish={vi.fn()} />
+        <OnboardingWizard open onFinish={vi.fn()} />
       </MemoryRouter>
     </ThemeProvider>,
   );

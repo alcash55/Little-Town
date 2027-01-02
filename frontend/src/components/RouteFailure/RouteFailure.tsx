@@ -1,11 +1,13 @@
 import { Alert, Button, Stack, Typography } from '@mui/material';
 import { clan } from '../../config/clan';
 import PageLayout from '../../layout/PageLayout/PageLayout';
+import { useDocumentTitle } from '../../utils/useDocumentTitle';
 
 type Props = { kind: 'not-found' } | { kind: 'unavailable'; recovery: boolean };
 
 export function RouteFailure(props: Props): React.JSX.Element {
   const missing = props.kind === 'not-found';
+  useDocumentTitle(missing ? 'Page not found' : "This page couldn't load");
   return (
     <PageLayout>
       <Typography variant="overline" color="text.secondary">

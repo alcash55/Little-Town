@@ -25,14 +25,12 @@ Development auth bypasses cannot issue these links.
 3. To deliver email, configure `RECOVERY_DELIVERY_URL` and
    `RECOVERY_DELIVERY_SECRET` on the backend. The URL must use HTTPS.
    Leave both unset to disable delivery. The public request response stays
-   identical while delivery is disabled. No mail service, account, DNS,
-   domain verification, or cookie domain cutover is enabled by this change.
-4. Deploy the backend and frontend after the migration. Supply an email
-   relay that implements the contract below, then complete manual acceptance.
-   The repository has no existing email transport. Provider configuration and
-   real inbox delivery remain operator work.
+   identical while delivery is disabled.
+4. Deploy the backend and frontend after the migration. Set up the email
+   relay with [password reset email setup](recovery-email-setup.md), then
+   complete manual acceptance.
 
-The relay receives an authenticated JSON POST:
+The relay in `deploy/recovery-relay` receives an authenticated JSON POST:
 
 ```text
 Authorization: Bearer <RECOVERY_DELIVERY_SECRET>
@@ -66,8 +64,11 @@ no live email is sent by tests or enabled by default.
   used and invalid for a bearer of the unguessable token only.
 - `POST /api/admin/users/recovery` with `{username,confirm:true}` returns a
   link once, to a real admin only, for an account without email. Ten attempts
-  per real admin per 15 minutes. The member's identity must be verified by
-  the admin through an established clan contact before issuing the link.
+  per real admin per 15 minutes. An admin cannot issue a link for another
+  admin's account (403, code `RECOVERY_ADMIN_BLOCKED`), the same rule as
+  impersonation. An admin may issue one for their own email-less account.
+  The member's identity must be verified by the admin through an established
+  clan contact before issuing the link.
 - Request, status, consume and admin responses use `Cache-Control: no-store`.
   Public APIs never return usable links. The reset token travels in a URL
   fragment and POST body, never a URL path/query. The page removes the
@@ -75,8 +76,11 @@ no live email is sent by tests or enabled by default.
   original link if needed. Opening/scanning a link does not consume it.
 - Tokens have 256 bits of cryptographic randomness. Only SHA-256 digests
   are stored, appropriate for these high-entropy secrets. Passwords use the
-  existing bcrypt cost 12. New recovery passwords require at least 12
-  characters and at most 72 UTF-8 bytes to avoid bcrypt truncation.
+  existing bcrypt cost 12. Every new password, from invite accept and from
+  recovery, needs at least 12 characters and at most 72 UTF-8 bytes to avoid
+  bcrypt truncation. Both limits live in `backend/src/lib/passwordPolicy.ts`
+  and `frontend/src/utils/passwordPolicy.ts`. Login does not enforce them, so
+  accounts made under the old 8-character rule still sign in.
 - User-row locking serializes issuance and consumption. The password update,
   single use, sibling token invalidation and session-version increment run in
   one database transaction. Any other password-hash update runs the same

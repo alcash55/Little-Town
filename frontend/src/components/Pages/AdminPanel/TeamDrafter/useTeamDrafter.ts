@@ -9,9 +9,11 @@ import {
   type UnclaimedState,
 } from './useDraftDerived';
 import { useDraftSubmit, type DraftSubmitState } from './useDraftSubmit';
+import { useRosterLoad, type ReloadRoster, type RosterLoadState } from './useRosterLoad';
 import { useRosterActions, type RosterActionsState } from './useRosterActions';
 import { useRsnClaimsAdmin, type RsnClaimsAdminState } from './useRsnClaimsAdmin';
 import { useSideAccounts, type SideAccountsState } from './useSideAccounts';
+import type { BingoTeam } from './drafterTypes';
 
 export { normalizeRsnForMatch } from './drafterTypes';
 export type {
@@ -24,7 +26,8 @@ export type {
   SideAccount,
 } from './drafterTypes';
 
-export type TeamDrafterState = BingoTeamsState &
+export type TeamDrafterState = RosterLoadState &
+  BingoTeamsState &
   DraftBoardState &
   DraftDerivedState &
   UnclaimedState &
@@ -34,14 +37,17 @@ export type TeamDrafterState = BingoTeamsState &
   SideAccountsState &
   RsnClaimsAdminState;
 
-export function useTeamDrafter(): TeamDrafterState {
-  const board = useDraftBoard();
-  const { loadPlayers, players, draftItems, savedDraftItems, teamsEverSubmitted } = board;
-  const bingo = useBingoTeams(loadPlayers);
-  const { teams } = bingo;
-  const reloadPlayers = useCallback(() => loadPlayers(teams), [loadPlayers, teams]);
+type DraftBoard = ReturnType<typeof useDraftBoard>;
 
-  const { setSavedDraftItems, setTeamsEverSubmitted } = board;
+/** Connects the submit and reset requests to the board's saved-layout state. */
+function useBoardSubmit(input: {
+  board: DraftBoard;
+  teams: BingoTeam[];
+  reloadPlayers: ReloadRoster;
+}): DraftSubmitState {
+  const { board, teams, reloadPlayers } = input;
+  const { draftItems, savedDraftItems, discardDrags, setSavedDraftItems, setTeamsEverSubmitted } =
+    board;
   const onSubmitted = useCallback(
     (items: typeof draftItems) => {
       setSavedDraftItems(items);
@@ -50,7 +56,26 @@ export function useTeamDrafter(): TeamDrafterState {
     [setSavedDraftItems, setTeamsEverSubmitted],
   );
   const onReset = useCallback(() => setTeamsEverSubmitted(false), [setTeamsEverSubmitted]);
-  const submit = useDraftSubmit({ draftItems, reloadPlayers, onSubmitted, onReset });
+  return useDraftSubmit({
+    teams,
+    draftItems,
+    savedDraftItems,
+    reloadPlayers,
+    onSubmitted,
+    discardDrags,
+    onReset,
+  });
+}
+
+export function useTeamDrafter(): TeamDrafterState {
+  const board = useDraftBoard();
+  const { applyPlayers, players, draftItems, savedDraftItems, teamsEverSubmitted } = board;
+  const bingo = useBingoTeams();
+  const { teams, applyTeams } = bingo;
+  const roster = useRosterLoad({ applyTeams, applyPlayers });
+  const { reloadPlayers } = roster;
+
+  const submit = useBoardSubmit({ board, teams, reloadPlayers });
 
   const claims = useRsnClaimsAdmin();
   const derived = useDraftDerived({
@@ -59,6 +84,7 @@ export function useTeamDrafter(): TeamDrafterState {
     draftItems,
     savedDraftItems,
     submitting: submit.submitting,
+    rosterIsStale: roster.loadingPlayers || roster.playersError !== null,
     teamsEverSubmitted,
   });
   const unclaimed = useUnclaimedPlayers({
@@ -68,6 +94,7 @@ export function useTeamDrafter(): TeamDrafterState {
   });
 
   return {
+    ...roster,
     ...bingo,
     ...board,
     ...derived,

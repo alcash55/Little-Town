@@ -10,10 +10,10 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import StarIcon from '@mui/icons-material/Star';
+import { CaptainStar } from '../../CaptainStar';
 import { appColors } from '../../../layout/Theme';
 import { PlayerRow, TileInfo } from './useTeamData';
-import { fmtDate, getTileCell, tileTarget, tileTypeColor } from './helpers';
+import { getTileCell, syncLabel, tileTarget, tileTypeColor } from './helpers';
 import { TileStatusCell } from './TileStatusCell';
 
 const TILE_COL_WIDTH = 220;
@@ -71,9 +71,7 @@ const PlayerHeaderCell = ({ player }: { player: PlayerRow }) => (
     <Stack spacing={0} sx={{ alignItems: 'center' }}>
       <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
         {player.isCaptain && (
-          <Tooltip title="Team Captain">
-            <StarIcon sx={{ fontSize: 13, color: '#FFD700', flexShrink: 0 }} />
-          </Tooltip>
+          <CaptainStar label="Team Captain" size={13} />
         )}
         <Typography
           variant="body2"
@@ -83,7 +81,7 @@ const PlayerHeaderCell = ({ player }: { player: PlayerRow }) => (
         </Typography>
       </Stack>
       <Typography variant="caption" sx={{ color: appColors.mutedText, fontSize: 12 }}>
-        {player.snapshotTakenAt ? fmtDate(player.snapshotTakenAt) : 'No snapshot yet'}
+        {syncLabel(player)}
       </Typography>
     </Stack>
   </TableCell>

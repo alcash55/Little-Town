@@ -1,0 +1,43 @@
+{
+  // One codebase, one Worker per clan: `wrangler deploy --env <clan>`.
+  // Setup steps: docs/recovery-email-setup.md
+  "name": "recovery-relay",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  // For node:crypto's timingSafeEqual, which the tests can run too.
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "send_metrics": false,
+  "observability": {
+    // Keep the relay's own warnings. Request logs are off so that no request
+    // detail is stored next to a password-reset link.
+    "logs": { "enabled": true, "invocation_logs": false }
+  },
+  "env": {
+    "little-town": {
+      "vars": {
+        "CLAN_NAME": "Little Town",
+        "SENDER_ADDRESS": "no-reply@littletown.gay",
+        "FRONTEND_HOST": "littletown.gay"
+      },
+      "secrets": {
+        "required": ["RECOVERY_DELIVERY_SECRET", "RESEND_API_KEY"]
+      }
+    },
+    "diamond-dogs": {
+      "vars": {
+        "CLAN_NAME": "The Diamond Dogs",
+        // Needs this clan's own domain, never littletown.gay or a subdomain.
+        // The relay refuses to send while this is empty.
+        "SENDER_ADDRESS": "",
+        // The host in the clan's reset links: PUBLIC_FRONTEND_URL on Render if
+        // that is set, otherwise the Render address.
+        "FRONTEND_HOST": "diamond-dogs-bingo.onrender.com"
+      },
+      "secrets": {
+        "required": ["RECOVERY_DELIVERY_SECRET", "RESEND_API_KEY"]
+      }
+    }
+  }
+}

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import LoginModal from './LoginModal';
 
@@ -32,11 +32,71 @@ describe('LoginModal — input purpose (#81)', () => {
     expect(password.getAttribute('type')).toBe('text');
     const hide = screen.getByRole('button', { name: 'Hide password' });
     expect(hide.getAttribute('type')).toBe('button');
-    expect(hide.getAttribute('aria-pressed')).toBe('true');
+    // The name flips between Show and Hide, so a pressed state would contradict it.
+    expect(hide.hasAttribute('aria-pressed')).toBe(false);
     expect(screen.getByDisplayValue('visibility test value')).toBe(password);
     fireEvent.click(hide);
     expect(password.getAttribute('type')).toBe('password');
     expect(submissions).toBe(0);
   });
 
+});
+
+describe('LoginModal, errors and focus', () => {
+  afterEach(cleanup);
+
+  it('announces a rejected login and ties it to both fields', () => {
+    render(<LoginModal open onClose={() => {}} errorMessage="Invalid credentials" />);
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toBe('Invalid credentials');
+    for (const name of ['Username', 'Password']) {
+      const ids = (screen.getByLabelText(name).getAttribute('aria-describedby') ?? '').split(' ');
+      expect(ids.some((id) => document.getElementById(id) === alert)).toBe(true);
+    }
+  });
+
+  it('marks only the empty field invalid for the missing-field message', () => {
+    render(
+      <LoginModal
+        open
+        onClose={() => {}}
+        savedUsername="member"
+        errorMessage="Please enter both username and password."
+      />,
+    );
+    expect(screen.getByLabelText('Password').getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByLabelText('Username').getAttribute('aria-invalid')).toBe('false');
+  });
+
+  it('does not mark a typed password invalid when the server rejects the pair', () => {
+    render(<LoginModal open onClose={() => {}} errorMessage="Invalid credentials" />);
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'typed' } });
+    fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'member' } });
+    expect(screen.getByLabelText('Password').getAttribute('aria-invalid')).toBe('false');
+    expect(screen.getByLabelText('Username').getAttribute('aria-invalid')).toBe('false');
+  });
+
+  it('has no error text or description while there is no error', () => {
+    render(<LoginModal open onClose={() => {}} />);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByLabelText('Password').hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('keeps the submit button focusable while a login is running', () => {
+    render(<LoginModal open onClose={() => {}} isSubmitting />);
+    const submit = screen.getByRole('button', { name: /Logging in/ });
+    // Disabling a focused button drops focus to the page, so the busy state
+    // uses aria-disabled.
+    expect(submit.hasAttribute('disabled')).toBe(false);
+    expect(submit.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('ignores a second submit while a login is running', () => {
+    const onSubmit = vi.fn();
+    render(<LoginModal open onClose={() => {}} isSubmitting onSubmit={onSubmit} />);
+    const form = screen.getByRole('button', { name: /Logging in/ }).closest('form');
+    if (!form) throw new Error('No form around the submit button');
+    fireEvent.submit(form);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
 });

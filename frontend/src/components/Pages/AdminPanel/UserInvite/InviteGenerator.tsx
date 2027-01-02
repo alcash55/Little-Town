@@ -38,7 +38,6 @@ function GenerateButton({ generating, onClick }: GenerateButtonProps): ReactElem
       }
       sx={{
         bgcolor: appColors.accent,
-        color: appColors.textPrimary,
         '&:hover': { bgcolor: appColors.accent, opacity: 0.85 },
         alignSelf: { xs: 'flex-start', sm: 'center' },
       }}
@@ -62,7 +61,7 @@ const InviteGenerator = ({
   return (
     <Card sx={{ width: '100%' }}>
       <CardContent sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-        <Typography variant="h3" sx={{ fontSize: 18, color: appColors.textPrimary }}>
+        <Typography variant="h3" component="h2" sx={{ fontSize: 18, color: appColors.textPrimary }}>
           Generate an invite link
         </Typography>
 

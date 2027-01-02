@@ -17,6 +17,8 @@ export type PlayerRow = {
   teamId: string | null;
   teamName: string;
   isCaptain: boolean;
+  /** Left this team during the bingo; the row shows what they earned on it. */
+  formerMember?: boolean;
   snapshotTakenAt: string | null;
   skillDeltas: Record<string, number>;
   activityDeltas: Record<string, number>;

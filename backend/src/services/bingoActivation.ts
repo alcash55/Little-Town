@@ -1,6 +1,8 @@
-import { activateBingo } from "../db/bingos.js";
+import { activateBingo, recordStartWait } from "../db/bingos.js";
 import {
   getBingoPlayers,
+  getPlayersMissingStartSnapshot,
+  getSideAccountsMissingStartSnapshot,
   savePlayerSnapshot,
   clearStartSnapshot,
   BingoPlayer,
@@ -10,8 +12,10 @@ import { hiscores } from "./hiscores.js";
 import { checkRsnChange, RsnChangeSource } from "./rsnChangeDetection.js";
 import {
   snapshotAllSideAccounts,
+  snapshotSideAccountTasks,
   SideSnapshotResult,
 } from "./sideAccountSnapshots.js";
+import type { WaitingAccount } from "../types/index.js";
 
 // Re-exported for existing call sites (routes/admin.ts, playerSnapshotCron.ts)
 // that import HISCORE_CONCURRENCY from here — the value itself now lives in
@@ -24,7 +28,11 @@ export interface PlayerSnapshotResult {
   playerId: string;
   ok: boolean;
   error?: string;
+  /** True when the hiscores have no such name. */
+  notFound?: boolean;
 }
+
+class NotOnHiscoresError extends Error {}
 
 /**
  * Takes start + current snapshots for an explicit list of players, capped at
@@ -57,6 +65,9 @@ export interface PlayerSnapshotResult {
  * A failed side-account lookup never fails the parent player's own
  * main-account outcome — `failed`/`succeeded` only ever reflect main
  * accounts; side-account results are reported separately in `sideResults`.
+ *
+ * Only hiscores fetched during this call count. A cached score from earlier
+ * would credit play from before the event.
  */
 export async function snapshotStartAndCurrent(
   bingoId: string,
@@ -72,11 +83,12 @@ export async function snapshotStartAndCurrent(
   if (!players.length)
     return { succeeded: 0, failed: [], results: [], sideResults: [] };
 
+  const notBefore = new Date();
   const settled = await mapWithConcurrency(
     players,
     HISCORE_CONCURRENCY,
     async (player) => {
-      const data = await hiscores(player.rsn);
+      const data = await hiscores(player.rsn, { notBefore });
       // RSN-change detection + Sprint 6's WOM auto-rename (see
       // services/rsnChangeDetection.ts) — a confirmed rename updates
       // bingo_players.rsn and hands back hiscore data for the new name so
@@ -84,9 +96,12 @@ export async function snapshotStartAndCurrent(
       const rsnCheck = await checkRsnChange(player, Boolean(data), source);
       const effectiveData = data ?? rsnCheck.hiscoreData ?? null;
       if (!effectiveData) {
-        throw new Error(
+        throw new NotOnHiscoresError(
           `Player "${player.rsn}" is not ranked on the OSRS hiscores — ensure the RSN is correct and the account has played enough to appear on the hiscores`
         );
+      }
+      if (effectiveData.updatedAt < notBefore) {
+        throw new Error(`The hiscores for "${player.rsn}" are out of date`);
       }
       // start is insert-if-absent by default; retakeExisting (activation
       // only) clears any pre-existing start row first so it's replaced.
@@ -112,7 +127,8 @@ export async function snapshotStartAndCurrent(
     players,
     ["start", "current"],
     source,
-    retakeExisting
+    retakeExisting,
+    notBefore
   );
 
   return { succeeded, failed, results, sideResults };
@@ -150,41 +166,46 @@ function toPlayerSnapshotResults(
       rsn: player.rsn,
       playerId: player.id,
       ok: false,
-      error: (r as PromiseRejectedResult).reason?.message ?? "Unknown error",
+      error: r.reason?.message ?? "Unknown error",
+      notFound: r.reason instanceof NotOnHiscoresError,
     };
   });
+}
+
+function toWaitingAccounts(
+  results: Array<{ rsn: string; ok: boolean; notFound?: boolean }>
+): WaitingAccount[] {
+  return results
+    .filter((r) => !r.ok)
+    .map((r) => ({ rsn: r.rsn, found: !r.notFound }));
 }
 
 export interface ActivationOutcome {
   /** True once the bingo actually flipped draft -> active on this call. */
   activated: boolean;
   /**
-   * True when activation was withheld because one or more players' start
-   * snapshots failed and `force` was not set (TEAM-BRIEF.md Track A item 2).
-   * Snapshots taken during a blocked attempt are harmless — successful ones
-   * are real "start" rows a subsequent activation (forced or retried) will
-   * reuse via savePlayerSnapshot's idempotent upsert.
+   * True when activation was withheld because an account has no starting score
+   * and `force` was not set. The next attempt fetches every score again, since
+   * the starting score has to match the moment the bingo starts.
    */
   blocked: boolean;
+  /** Main and side accounts whose starting score did not load. */
+  waitingFor: WaitingAccount[];
   succeeded: number;
   failed: string[];
   results: PlayerSnapshotResult[];
-  /**
-   * Side-account snapshot outcomes (best-effort, never blocks activation —
-   * only main-account `failed` above affects `blocked`).
-   */
   sideResults: SideSnapshotResult[];
 }
 
 /**
  * Takes activation snapshots for a bingo, then atomically flips it from
- * draft -> active via the activate_bingo RPC — unless one or more players'
- * start snapshots failed and `force` isn't set, in which case activation is
- * withheld (`blocked: true`) so an admin can fix RSNs or explicitly force
- * through. Shared by the manual "Start now" admin route (force: caller's
- * choice) and the snapshot cron's auto-activation of due drafts (force:
- * true — unattended, so it always proceeds and relies on loud logging +
- * POST /bingo/:bingoId/retake-start-snapshots for cleanup).
+ * draft -> active via the activate_bingo RPC. If any main or side account has
+ * no starting score, the bingo stays a draft (`blocked: true`) and the accounts
+ * are stored on it for admins to see. Side accounts count too: they add to the
+ * team total, so a missing start would silently drop their gains.
+ *
+ * Only an admin request can pass `force`. The cron never does and tries again
+ * instead (services/playerSnapshotCron.ts).
  *
  * `activated` is also false if this call lost the race (bingo was already
  * active or not a draft) — check `blocked` to tell the two cases apart.
@@ -194,20 +215,68 @@ export async function activateBingoWithSnapshots(
   options: { force?: boolean; source?: RsnChangeSource } = {}
 ): Promise<ActivationOutcome> {
   const { force = false, source = "drafter" } = options;
-  const { succeeded, failed, results, sideResults } =
-    await takeActivationSnapshots(bingoId, source);
+  const snapshots = await takeActivationSnapshots(bingoId, source);
+  const waitingFor = toWaitingAccounts([
+    ...snapshots.results,
+    ...snapshots.sideResults,
+  ]);
 
-  if (failed.length > 0 && !force) {
-    return {
-      activated: false,
-      blocked: true,
-      succeeded,
-      failed,
-      results,
-      sideResults,
-    };
+  if (waitingFor.length > 0 && !force) {
+    await recordStartWait(bingoId, waitingFor);
+    return { ...snapshots, activated: false, blocked: true, waitingFor };
   }
 
   const activated = await activateBingo(bingoId);
-  return { activated, blocked: false, succeeded, failed, results, sideResults };
+  return { ...snapshots, activated, blocked: false, waitingFor };
+}
+
+export interface BaselineFill {
+  /** Main accounts that had no starting score when this call began. */
+  missingPlayers: number;
+  succeeded: number;
+  failed: string[];
+  results: PlayerSnapshotResult[];
+  sideResults: SideSnapshotResult[];
+}
+
+/**
+ * Takes a starting score for every account in a running bingo that has none,
+ * such as one that joined while the hiscores were down. Existing starting
+ * scores never move.
+ */
+export async function fillMissingBaselines(
+  bingoId: string,
+  source: RsnChangeSource
+): Promise<BaselineFill> {
+  const [players, sides] = await Promise.all([
+    getPlayersMissingStartSnapshot(bingoId),
+    getSideAccountsMissingStartSnapshot(bingoId),
+  ]);
+  const main = await snapshotStartAndCurrent(bingoId, players, source);
+  // snapshotStartAndCurrent already covered the side accounts of `players`.
+  const covered = new Set(players.map((p) => p.id));
+  const otherSides = await snapshotSideAccountTasks(
+    sides.filter((s) => !covered.has(s.playerId)),
+    ["start", "current"],
+    source,
+    false,
+    new Date()
+  );
+  return {
+    ...main,
+    missingPlayers: players.length,
+    sideResults: [...main.sideResults, ...otherSides],
+  };
+}
+
+/** RuneScape names in a bingo that have no starting score. */
+export async function listMissingBaselines(bingoId: string): Promise<string[]> {
+  const [players, sides] = await Promise.all([
+    getPlayersMissingStartSnapshot(bingoId),
+    getSideAccountsMissingStartSnapshot(bingoId),
+  ]);
+  return [
+    ...players.map((p) => p.rsn),
+    ...sides.map((s) => s.sideAccount.rsn),
+  ];
 }

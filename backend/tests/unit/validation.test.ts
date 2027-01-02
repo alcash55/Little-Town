@@ -146,10 +146,51 @@ describe("boardTileSchema", () => {
     }
   });
 
+  test.each([undefined, null, "", -5, 1.5])(
+    "rejects points of %p and says what is needed",
+    (points) => {
+      const result = boardTilesSchema.safeParse([
+        { type: "Drops", task: "Twisted bow", points },
+      ]);
+      expect(result.error?.issues[0].message).toBe(
+        "Every tile needs points: a whole number of 0 or more"
+      );
+    }
+  );
+
+  test("accepts a free space worth 0 points", () => {
+    const result = boardTilesSchema.safeParse([
+      { type: "Drops", task: "Free space", points: 0, dropsAmount: 1 },
+    ]);
+    expect(result.success).toBe(true);
+  });
+
+  // A target of 0 would complete the tile for every team at once.
+  test.each([
+    ["Kill Count", "killCount", "kill count"],
+    ["Experience", "experience", "XP"],
+    ["Drops", "dropsAmount", "drops amount"],
+  ])("a %s tile needs its own amount", (type, field, name) => {
+    const parse = (fields: object) =>
+      boardTilesSchema.safeParse([
+        { type, task: "Zulrah", points: 1, ...fields },
+      ]);
+    for (const amount of [undefined, null, "", 0, -5, 1.5]) {
+      expect({
+        amount,
+        error: parse({ [field]: amount }).error?.issues[0].message,
+      }).toEqual({
+        amount,
+        error: `Enter the ${name} for "Zulrah": a whole number of 1 or more`,
+      });
+    }
+    expect(parse({ [field]: 1 }).success).toBe(true);
+  });
+
   test("boardTilesSchema validates an array of tiles", () => {
     const result = boardTilesSchema.safeParse([
-      { type: "Kill Count", task: "Task 1", points: 1 },
-      { type: "Drops", task: "Task 2", points: 2 },
+      { type: "Kill Count", task: "Task 1", points: 1, killCount: 5 },
+      { type: "Drops", task: "Task 2", points: 2, dropsAmount: 1 },
     ]);
     expect(result.success).toBe(true);
   });
@@ -205,12 +246,23 @@ describe("playerRegistrationSchema", () => {
     expect(result.success).toBe(true);
   });
 
-  test("accepts rsn plus teamId", () => {
+  test("accepts rsn plus a UUID teamId", () => {
+    const result = playerRegistrationSchema.safeParse({
+      rsn: "Zezima",
+      teamId: "6f1c3a52-84de-4c0e-9a57-0d5a1a1b2c3d",
+    });
+    expect(result.success).toBe(true);
+  });
+
+  test("rejects a teamId that is not a UUID", () => {
     const result = playerRegistrationSchema.safeParse({
       rsn: "Zezima",
       teamId: "team-1",
     });
-    expect(result.success).toBe(true);
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0]?.message).toBe("teamId must be a valid UUID");
+    }
   });
 });
 
@@ -336,8 +388,8 @@ describe("bingoCloneSchema (POST /admin/bingo/clone)", () => {
   const valid = {
     sourceBingoId: "11111111-1111-1111-1111-111111111111",
     name: "Round 2",
-    startDate: "2026-08-01T00:00:00.000Z",
-    endDate: "2026-08-15T00:00:00.000Z",
+    startDate: "2099-08-01T00:00:00.000Z",
+    endDate: "2099-08-15T00:00:00.000Z",
   };
 
   test("accepts a well-formed clone request", () => {
@@ -366,6 +418,78 @@ describe("bingoCloneSchema (POST /admin/bingo/clone)", () => {
     const { endDate: _drop, ...rest } = valid;
     const result = bingoCloneSchema.safeParse(rest);
     expect(result.success).toBe(false);
+  });
+
+  test("rejects an end before the start, naming the rule", () => {
+    const result = bingoCloneSchema.safeParse({
+      ...valid,
+      startDate: "2099-08-15T18:00:00.000Z",
+      endDate: "2099-08-15T09:00:00.000Z",
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0]?.message).toBe(
+        "endDate must be after startDate"
+      );
+    }
+  });
+
+  test("rejects an end equal to the start", () => {
+    const result = bingoCloneSchema.safeParse({
+      ...valid,
+      endDate: valid.startDate,
+    });
+    expect(result.success).toBe(false);
+  });
+
+  test("rejects a date that is not a date", () => {
+    const result = bingoCloneSchema.safeParse({ ...valid, startDate: "soon" });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0]?.message).toBe(
+        "startDate must be a valid date"
+      );
+    }
+  });
+});
+
+describe("bingo create and update date order", () => {
+  const range = {
+    start: "2099-08-15T18:00:00.000Z",
+    end: "2099-08-15T09:00:00.000Z",
+  };
+
+  test("bingoDetailsSchema rejects an end before the start", () => {
+    const result = bingoDetailsSchema.safeParse({ name: "Round 2", ...range });
+    expect(result.success).toBe(false);
+  });
+
+  test("bingoDetailsSchema accepts a later end, or only one date", () => {
+    expect(
+      bingoDetailsSchema.safeParse({
+        name: "Round 2",
+        start: range.end,
+        end: range.start,
+      }).success
+    ).toBe(true);
+    expect(
+      bingoDetailsSchema.safeParse({ name: "Round 2", start: range.start })
+        .success
+    ).toBe(true);
+  });
+
+  test("bingoUpdateSchema rejects an end before the start", () => {
+    const result = bingoUpdateSchema.safeParse({
+      startDate: range.start,
+      endDate: range.end,
+    });
+    expect(result.success).toBe(false);
+  });
+
+  test("bingoUpdateSchema accepts one date alone", () => {
+    expect(bingoUpdateSchema.safeParse({ endDate: range.end }).success).toBe(
+      true
+    );
   });
 });
 
@@ -437,5 +561,54 @@ describe("validateBody middleware", () => {
     expect(nextCalled).toBe(false);
     expect(state.statusCode).toBe(400);
     expect(state.body).toEqual({ success: false, error: "RSN is required" });
+  });
+});
+
+describe("a new bingo cannot start in the past", () => {
+  const hour = 60 * 60 * 1000;
+  const at = (offset: number) => new Date(Date.now() + offset).toISOString();
+  const clone = {
+    sourceBingoId: "11111111-1111-1111-1111-111111111111",
+    name: "Round 2",
+  };
+
+  test("bingoCloneSchema rejects a start an hour ago", () => {
+    const result = bingoCloneSchema.safeParse({
+      ...clone,
+      startDate: at(-hour),
+      endDate: at(hour),
+    });
+    expect(result.error?.issues[0]?.message).toBe(
+      "startDate is in the past. Check the date and time."
+    );
+  });
+
+  test("bingoDetailsSchema rejects a start an hour ago", () => {
+    const result = bingoDetailsSchema.safeParse({
+      name: "Round 2",
+      start: at(-hour),
+      end: at(hour),
+    });
+    expect(result.error?.issues[0]?.message).toBe(
+      "start is in the past. Check the date and time."
+    );
+  });
+
+  test("both accept a start an hour from now", () => {
+    const [start, end] = [at(hour), at(2 * hour)];
+    expect(
+      bingoCloneSchema.safeParse({ ...clone, startDate: start, endDate: end })
+        .success
+    ).toBe(true);
+    expect(
+      bingoDetailsSchema.safeParse({ name: "Round 2", start, end }).success
+    ).toBe(true);
+  });
+
+  test("bingoUpdateSchema still accepts it, so a running bingo can be edited", () => {
+    expect(
+      bingoUpdateSchema.safeParse({ startDate: at(-hour), endDate: at(hour) })
+        .success
+    ).toBe(true);
   });
 });

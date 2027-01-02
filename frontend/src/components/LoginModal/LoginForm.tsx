@@ -2,6 +2,7 @@ import { useState, FormEvent } from 'react';
 import { Box, Button, Typography } from '@mui/material';
 import type { LoginCredentials } from './loginModalTypes';
 import { LoginActions } from './LoginActions';
+import { LOGIN_ERROR_ID, LoginError } from './LoginError';
 import { PasswordField } from './PasswordField';
 import { RememberMeCheckbox } from './RememberMeCheckbox';
 import { SessionExpiredAlert } from './SessionExpiredAlert';
@@ -38,9 +39,11 @@ export function LoginForm({
   const [username, setUsername] = useState(savedUsername);
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(initialRememberMe);
+  const errorId = errorMessage ? LOGIN_ERROR_ID : null;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     if (onSubmit) await onSubmit({ username, password, rememberMe });
   };
 
@@ -52,17 +55,23 @@ export function LoginForm({
     >
       {sessionExpired && <SessionExpiredAlert />}
       <Typography variant="body1">Enter your credentials</Typography>
-      <UsernameField value={username} onChange={setUsername} />
-      <PasswordField value={password} onChange={setPassword} />
+      <UsernameField
+        value={username}
+        onChange={setUsername}
+        errorId={errorId}
+        invalid={Boolean(errorMessage) && !username}
+      />
+      <PasswordField
+        value={password}
+        onChange={setPassword}
+        errorId={errorId}
+        invalid={Boolean(errorMessage) && !password}
+      />
       <Button href="/recover" onClick={onClose} sx={forgotPasswordSx}>
         Forgot your password?
       </Button>
       <RememberMeCheckbox checked={rememberMe} onChange={setRememberMe} />
-      {errorMessage ? (
-        <Typography variant="caption" color="error">
-          {errorMessage}
-        </Typography>
-      ) : null}
+      {errorMessage ? <LoginError message={errorMessage} /> : null}
       <LoginActions isSubmitting={isSubmitting} onCancel={onClose} />
     </Box>
   );

@@ -34,7 +34,8 @@ export function SideBarGroup({ item, onNavigate }: SideBarGroupProps): React.JSX
         {expanded ? <ExpandLess /> : <ExpandMore />}
       </ListItemButton>
       <Collapse in={expanded}>
-        <List disablePadding sx={{ pl: 2 }}>
+        {/* The links are not list items, so a div avoids an invalid ul. */}
+        <List component="div" disablePadding sx={{ pl: 2 }}>
           {item.children?.map((child) => (
             <SideBarLink key={child.href} item={child} onNavigate={onNavigate} />
           ))}

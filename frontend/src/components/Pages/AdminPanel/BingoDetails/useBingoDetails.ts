@@ -45,12 +45,16 @@ interface ExistingBingoLoad {
   loadError: string | null;
   existingBingo: () => Promise<BingoConfig | null>;
   loadExistingBingo: () => Promise<void>;
+  /** Loads the bingo a create just made. Resolves to the form as the server saved it. */
+  loadCreatedBingo: (sent: FormValues) => Promise<FormValues>;
 }
 
-function useExistingBingo(
-  setForm: Dispatch<SetStateAction<FormValues>>,
-  setIdentity: Dispatch<SetStateAction<BingoIdentity>>,
-): ExistingBingoLoad {
+interface LoadStatus extends Pick<ExistingBingoLoad, 'permissionDenied' | 'loadError'> {
+  /** Records whether a lookup worked and unwraps the bingo it found, if any. */
+  applyOutcome: (outcome: ExistingBingoOutcome) => BingoConfig | null;
+}
+
+function useLoadStatus(): LoadStatus {
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -71,6 +75,15 @@ function useExistingBingo(
     }
   }, []);
 
+  return { permissionDenied, loadError, applyOutcome };
+}
+
+function useExistingBingo(
+  setForm: Dispatch<SetStateAction<FormValues>>,
+  setIdentity: Dispatch<SetStateAction<BingoIdentity>>,
+): ExistingBingoLoad {
+  const { permissionDenied, loadError, applyOutcome } = useLoadStatus();
+
   // Shared by the mount-time load and refetchBingo (called after an
   // End Early/Delete/Clone lifecycle action so this form's state — including
   // the id/status a fresh useBingoLifecycle mirrors — reflects the result
@@ -79,26 +92,39 @@ function useExistingBingo(
   // deleted bingo's name/dates/board size stay on screen next to an "Add
   // Bingo Details" button.
   const populate = useCallback(
-    (data: BingoConfig | null) => {
+    (data: BingoConfig | null, sent?: FormValues): FormValues => {
+      const loaded = data ? formFromConfig(data) : { ...EMPTY_FORM };
       setIdentity(data ? identityFrom(data) : NO_BINGO);
-      setForm(data ? formFromConfig(data) : EMPTY_FORM);
+      // After a create, `sent` is the form that was submitted. If the form has
+      // changed since, the admin typed during the save, and that must survive.
+      setForm((current) => (sent && current !== sent ? current : loaded));
+      return loaded;
     },
     [setForm, setIdentity],
   );
 
-  const existingBingo = useCallback(async () => applyOutcome(await fetchExistingBingo()), [applyOutcome]);
+  const existingBingo = useCallback(
+    async () => applyOutcome(await fetchExistingBingo()),
+    [applyOutcome],
+  );
 
-  const loadExistingBingo = useCallback(
-    async () => populate(await existingBingo()),
+  const loadExistingBingo = useCallback(async () => {
+    populate(await existingBingo());
+  }, [populate, existingBingo]);
+
+  const loadCreatedBingo = useCallback(
+    async (sent: FormValues) => populate(await existingBingo(), sent),
     [populate, existingBingo],
   );
 
   // On mount: check for existing bingo and pre-populate form
   useEffect(() => {
-    void fetchExistingBingo().then((outcome) => populate(applyOutcome(outcome)));
+    void fetchExistingBingo().then((outcome) => {
+      populate(applyOutcome(outcome));
+    });
   }, [applyOutcome, populate]);
 
-  return { permissionDenied, loadError, existingBingo, loadExistingBingo };
+  return { permissionDenied, loadError, existingBingo, loadExistingBingo, loadCreatedBingo };
 }
 
 const errorText = (cause: unknown): string =>
@@ -118,7 +144,8 @@ function useBingoSubmit({
   form: FormValues;
   isBingo: boolean;
   load: ExistingBingoLoad;
-  onSaved: () => void;
+  /** Gets the form as it now stands on the server. */
+  onSaved: (saved: FormValues) => void;
 }): SubmitState {
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -158,21 +185,16 @@ function useBingoSubmit({
     setSubmitError(null);
     const success = isBingo ? await modifyBingo() : await planBingo();
     if (!success) return;
-    if (!isBingo) await load.loadExistingBingo();
-    onSaved();
+    onSaved(isBingo ? form : await load.loadCreatedBingo(form));
   };
 
   return { submitError, handleSubmit };
 }
 
 export interface BingoDetailsState
-  extends Omit<FormFields, 'form' | 'setForm'>,
-    FormValues,
-    BingoIdentity,
-    SubmitState {
+  extends Omit<FormFields, 'form' | 'setForm'>, FormValues, BingoIdentity, SubmitState {
   refetchBingo: () => Promise<void>;
   submitted: boolean;
-  setSubmitted: Dispatch<SetStateAction<boolean>>;
   permissionDenied: boolean;
   loadError: string | null;
   isFormValid: boolean;
@@ -180,15 +202,18 @@ export interface BingoDetailsState
 }
 
 export function useBingoDetails(): BingoDetailsState {
+  // Every edit, Clear and reload makes a new form object, so the saved banner
+  // shows only while the form on screen is the one that was saved. That also
+  // covers an edit made while the save was still running.
+  const [savedForm, setSavedForm] = useState<FormValues | null>(null);
   const { form, setForm, ...fields } = useFormFields();
   const [identity, setIdentity] = useState<BingoIdentity>(NO_BINGO);
-  const [submitted, setSubmitted] = useState(false);
   const load = useExistingBingo(setForm, setIdentity);
   const submit = useBingoSubmit({
     form,
     isBingo: identity.isBingo,
     load,
-    onSaved: () => setSubmitted(true),
+    onSaved: setSavedForm,
   });
 
   return {
@@ -196,9 +221,14 @@ export function useBingoDetails(): BingoDetailsState {
     ...fields,
     ...identity,
     ...submit,
+    // A new attempt supersedes the last result; otherwise a failed save shows
+    // under the previous save's success banner.
+    handleSubmit: async () => {
+      setSavedForm(null);
+      await submit.handleSubmit();
+    },
     refetchBingo: load.loadExistingBingo,
-    submitted,
-    setSubmitted,
+    submitted: savedForm === form,
     permissionDenied: load.permissionDenied,
     loadError: load.loadError,
     isFormValid: isFormValid(form),

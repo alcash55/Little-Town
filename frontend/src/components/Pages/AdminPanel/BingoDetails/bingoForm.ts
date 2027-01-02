@@ -80,8 +80,10 @@ export function updatePayload(form: FormValues): Partial<BingoConfig> {
   };
 }
 
-const toIso = (date: Date | null): string =>
-  date && Number.isFinite(date.getTime()) ? date.toISOString() : '';
+/** Empty string for null and for the Invalid Date a picker reports mid-typing, which toISOString would throw on. */
+export function toIso(date: Date | null): string {
+  return date && Number.isFinite(date.getTime()) ? date.toISOString() : '';
+}
 
 export interface FormFields {
   form: FormValues;
@@ -99,7 +101,9 @@ export interface FormFields {
 
 export function useFormFields(): FormFields {
   const [form, setForm] = useState<FormValues>(EMPTY_FORM);
-  const patch = (changes: Partial<FormValues>): void => setForm((prev) => ({ ...prev, ...changes }));
+  const patch = (changes: Partial<FormValues>): void => {
+    setForm((prev) => ({ ...prev, ...changes }));
+  };
 
   // Start of today (midnight) — no past dates allowed
   const minStartDate = useMemo(() => {
@@ -114,7 +118,13 @@ export function useFormFields(): FormFields {
   );
 
   const handleTeamNameChange = (index: number, value: string): void => {
-    const updated = [...form.teamNames];
+    // Fill any skipped slots with '' so the array never has holes: validation
+    // (`every`, `map`) skips holes, so a hole reads as a name that was filled in
+    // and JSON.stringify sends it as null.
+    const updated = Array.from(
+      { length: Math.max(form.teamNames.length, index + 1) },
+      (_, i) => form.teamNames[i] ?? '',
+    );
     updated[index] = value;
     patch({ teamNames: updated });
   };
@@ -135,7 +145,7 @@ export function useFormFields(): FormFields {
     handleTeamNameChange,
     handleStartDateChange,
     handleEndDateChange: (date) => patch({ endDate: toIso(date) }),
-    clearBingo: () => setForm(EMPTY_FORM),
+    clearBingo: () => setForm({ ...EMPTY_FORM }),
     minStartDate,
     minEndDate,
   };

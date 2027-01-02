@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { requestLogin } from './requestLogin';
 import type { LoginCredentials, LoginData } from './loginModalTypes';
 
@@ -42,12 +42,19 @@ export function useCredentialLogin(onLoggedIn: (data: LoginData) => void): Crede
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const { savedUsername, rememberMe, remember } = useRememberedUsername();
+  // A request outlives the dialog that started it. `latest` is the newest attempt,
+  // `reportable` the one allowed to show an error: closing the dialog clears it,
+  // so a late failure cannot greet the next person who opens the dialog.
+  const latest = useRef(0);
+  const reportable = useRef<number | null>(null);
 
   const loginWithCredentials = useCallback(
     async (credentials: LoginCredentials) => {
       const { username, password } = credentials;
       remember(username, credentials.rememberMe);
 
+      const attempt = ++latest.current;
+      reportable.current = attempt;
       setErrorMessage(null);
       if (!username || !password) {
         setErrorMessage('Please enter both username and password.');
@@ -58,15 +65,22 @@ export function useCredentialLogin(onLoggedIn: (data: LoginData) => void): Crede
         setIsSubmitting(true);
         onLoggedIn(await requestLogin(username, password));
       } catch (error) {
-        setErrorMessage(error instanceof Error ? error.message : 'Login failed. Please try again.');
+        if (reportable.current === attempt) {
+          setErrorMessage(
+            error instanceof Error ? error.message : 'Login failed. Please try again.',
+          );
+        }
       } finally {
-        setIsSubmitting(false);
+        if (latest.current === attempt) setIsSubmitting(false);
       }
     },
     [onLoggedIn, remember],
   );
 
-  const clearError = useCallback(() => setErrorMessage(null), []);
+  const clearError = useCallback(() => {
+    reportable.current = null;
+    setErrorMessage(null);
+  }, []);
 
   return {
     isSubmitting,

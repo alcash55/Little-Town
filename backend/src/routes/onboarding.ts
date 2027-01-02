@@ -7,11 +7,19 @@ import { canonicalizeRsn, normalizeRsn, isPlausibleRsn } from "../lib/rsn.js";
 import { hiscores } from "../services/hiscores.js";
 import { getActiveBingo } from "../db/bingos.js";
 import {
+  assertNotSideAccount,
+  findBingoPlayerByName,
   registerBingoPlayer,
-  getBingoPlayer,
   savePlayerSnapshot,
 } from "../db/players.js";
-import { findRsnClaim, upsertRsnClaim } from "../db/rsnClaims.js";
+import {
+  findRsnClaim,
+  findRsnClaimByUser,
+  upsertRsnClaim,
+} from "../db/rsnClaims.js";
+
+/** The hiscores cache serves entries this old without a new request. */
+const MAX_START_AGE_MS = 5 * 60 * 1000;
 
 const router = Router();
 
@@ -35,6 +43,17 @@ const rsnClaimLimiter = rateLimit({
   },
 });
 
+// GET /api/onboarding/rsn. The RSN linked to the caller's account, or null.
+// The setup wizard reads it so a linked account is never asked to link again
+// on a new browser.
+router.get(
+  "/rsn",
+  asyncHandler(async (req: Request, res: Response) => {
+    const claim = await findRsnClaimByUser(req.user!.id);
+    res.status(200).json({ success: true, data: { rsn: claim?.rsn ?? null } });
+  })
+);
+
 // -------------------------------------------------------
 // POST /api/onboarding/rsn. Body { rsn }. Saves an account-level link,
 // with optional registration into a current event. req.user is whatever
@@ -57,9 +76,9 @@ const rsnClaimLimiter = rateLimit({
 //   4. Persist the account link even without a bingo. A 200 means the RSN
 //      is linked; tracked indicates whether an event pool entry also exists.
 //   5. When a draft/active bingo exists, create-or-find the bingo_players
-//      pool row (case-insensitively — rsn
-//      is citext, see 20260910000000 — so an admin-pre-registered "zezima"
-//      gets LINKED rather than duplicated by a user who types "Zezima")
+//      pool row (in any capitalization or spacing, so an
+//      admin-pre-registered "zezima" gets LINKED rather than duplicated by
+//      a user who types "Zezima")
 //      with no team assigned.
 // -------------------------------------------------------
 router.post(
@@ -125,11 +144,14 @@ router.post(
       );
     }
 
+    // Checked before the link is saved, so a refused name is not left linked.
+    const bingo = await getActiveBingo();
+    if (bingo?.id) await assertNotSideAccount(bingo.id, canonical);
+
     await upsertRsnClaim(userId, canonical, rsnNormalized);
 
     // The account link outlives bingo events. Registration in the current
     // event is optional, so first-time clan setup can connect an RSN too.
-    const bingo = await getActiveBingo();
     if (!bingo?.id) {
       return res.status(200).json({
         rsn: canonical,
@@ -138,7 +160,7 @@ router.post(
       });
     }
 
-    const existingPoolEntry = await getBingoPlayer(bingo.id, canonical);
+    const existingPoolEntry = await findBingoPlayerByName(bingo.id, canonical);
     const rsnForPool = existingPoolEntry?.rsn ?? canonical;
     const player = await registerBingoPlayer(
       bingo.id,
@@ -161,6 +183,10 @@ router.post(
     // player already has one (e.g. re-claiming an already-tracked RSN).
     if (bingo.status === "active") {
       try {
+        // An old cached score would credit play from before they joined. The
+        // cron takes the starting score instead when the hiscores are down.
+        if (Date.now() - hiscoreData.updatedAt.getTime() > MAX_START_AGE_MS)
+          throw new Error("The hiscores are out of date");
         await savePlayerSnapshot(player.id, "start", hiscoreData);
         await savePlayerSnapshot(player.id, "current", hiscoreData);
       } catch (e) {

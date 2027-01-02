@@ -6,13 +6,14 @@ import { CELL_STATE_META, TileCellData } from './helpers';
  * Compact per-tile status cell: icon + short visible label (never icon-only,
  * never color-only) with the full detail in a tooltip. `tabIndex` + a
  * focus-visible ring make the tooltip reachable by keyboard, not just hover
- * (MUI's Tooltip already opens on focus for a focusable child).
+ * (MUI's Tooltip already opens on focus for a focusable child). `describeChild`
+ * makes the detail a description: the default aria-label is ignored on a role-less span.
  */
 export function TileStatusCell({ cell }: { cell: TileCellData }): React.JSX.Element {
   const meta = CELL_STATE_META[cell.state];
   const Icon = meta.icon;
   return (
-    <Tooltip title={cell.detail} arrow>
+    <Tooltip describeChild title={cell.detail} arrow>
       <Box
         component="span"
         tabIndex={0}

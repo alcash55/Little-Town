@@ -11,6 +11,14 @@ export function fmtDate(iso: string | null | undefined): string {
     : '—';
 }
 
+/** The line under a player's name: when their scores were saved, or that they left. */
+export function syncLabel(player: PlayerRow, prefix = ''): string {
+  if (player.formerMember) return 'Left the team';
+  return player.snapshotTakenAt
+    ? `${prefix}${fmtDate(player.snapshotTakenAt)}`
+    : 'No snapshot yet';
+}
+
 /**
  * Mirrors backend/src/services/completionEngine.ts's `normalizeTaskText`
  * exactly (trim -> lowercase -> collapse internal whitespace) — copied, not
@@ -90,7 +98,8 @@ function getProgressCell(tile: TileInfo, val: number): TileCellData {
       detail: `${tile.task}: ${progressText} — target met`,
     };
   }
-  const pct = tile.target ? Math.min(100, Math.round((val / tile.target) * 100)) : null;
+  // Floor, not round: the target-met case returned above, so 100% here would be a lie.
+  const pct = tile.target ? Math.min(100, Math.floor((val / tile.target) * 100)) : null;
   return {
     state: 'inProgress',
     label: pct !== null ? `${progressText} · ${pct}%` : progressText,

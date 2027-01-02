@@ -9,6 +9,7 @@ import {
   areDatesValid,
   areTeamsValid,
   LAST_STEP,
+  needsFutureStart,
   STEP_LABELS,
   useBingoWizard,
   type Wizard,
@@ -40,7 +41,14 @@ function StepNav({ step, advance }: Pick<Wizard, 'step' | 'advance'>): ReactElem
 
 function wizardFields(details: BingoDetailsState): WizardFields {
   const { bingoName, startDate, endDate, numberOfTeams, teamNames } = details;
-  return { bingoName, startDate, endDate, numberOfTeams, teamNames };
+  return {
+    bingoName,
+    startDate,
+    endDate,
+    numberOfTeams,
+    teamNames,
+    needsFutureStart: needsFutureStart(details.isBingo, details.bingoStatus),
+  };
 }
 
 function WizardForm({

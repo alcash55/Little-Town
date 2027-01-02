@@ -3,6 +3,7 @@ import { alpha } from '@mui/material/styles';
 import { Box, Button, Typography } from '@mui/material';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import CheckIcon from '@mui/icons-material/Check';
+import { CopyStatus } from '../../CopyStatus';
 import type { RuneliteConfig } from './types';
 import { subtleBorder, textPrimary, accent } from './resourcesStyles';
 import { RuneliteSummary } from './RuneliteSummary';
@@ -49,8 +50,9 @@ function RuneliteCopyControl({ config }: RuneliteCopyControlProps): React.JSX.El
       >
         {copied ? 'Copied!' : 'Copy'}
       </Button>
+      <CopyStatus message={copied ? `Copied ${config.label} to clipboard` : ''} />
       {copyError && (
-        <Typography variant="caption" role="alert" sx={{ color: '#f44336' }}>
+        <Typography variant="caption" role="alert" sx={{ color: 'error.light' }}>
           Copy failed
         </Typography>
       )}

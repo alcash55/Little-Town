@@ -1,12 +1,16 @@
 import { useMemo, useState } from 'react';
 
-const toIso = (date: Date | null): string => (date ? date.toISOString() : '');
+import { toIso } from './bingoForm';
+import { isEndAfterStart, pastStartError } from './bingoWizard';
 
 export function useCloneDates(): {
   startDate: string;
   endDate: string;
   minStartDate: Date;
-  minEndDate: Date;
+  minEndDateTime: Date;
+  isRangeValid: boolean;
+  startError: string | undefined;
+  endError: string | undefined;
   handleStartDateChange: (date: Date | null) => void;
   handleEndDateChange: (date: Date | null) => void;
 } {
@@ -19,7 +23,8 @@ export function useCloneDates(): {
     return d;
   }, []);
 
-  const minEndDate = useMemo(
+  // A date-only minimum would let an end earlier on the start day through.
+  const minEndDateTime = useMemo(
     () => (startDate ? new Date(startDate) : minStartDate),
     [startDate, minStartDate],
   );
@@ -27,16 +32,25 @@ export function useCloneDates(): {
   const handleStartDateChange = (newDate: Date | null): void => {
     const iso = toIso(newDate);
     setStartDate(iso);
-    if (iso && endDate && new Date(endDate) < new Date(iso)) setEndDate('');
+    if (iso && endDate && new Date(endDate) <= new Date(iso)) setEndDate('');
   };
 
   const handleEndDateChange = (newDate: Date | null): void => setEndDate(toIso(newDate));
+
+  const startError = pastStartError(startDate);
+  const endsAfterStart = isEndAfterStart(startDate, endDate);
+  const isRangeValid = endsAfterStart && !startError;
+  const endError =
+    startDate && endDate && !endsAfterStart ? 'End must be after the start.' : undefined;
 
   return {
     startDate,
     endDate,
     minStartDate,
-    minEndDate,
+    minEndDateTime,
+    isRangeValid,
+    startError,
+    endError,
     handleStartDateChange,
     handleEndDateChange,
   };

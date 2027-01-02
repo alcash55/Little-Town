@@ -1,7 +1,9 @@
+import { z } from "zod";
 import { getDb } from "./client.js";
 import { HiscoreData, SideAccount } from "../types/index.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { findRsnClaimByUser } from "./rsnClaims.js";
+import { canonicalizeRsn, normalizeRsn } from "../lib/rsn.js";
 
 // -------------------------------------------------------
 // Types
@@ -32,6 +34,72 @@ export interface PlayerSnapshot {
 // -------------------------------------------------------
 
 /**
+ * An account belongs to at most one player in a bingo, as a main or as a side
+ * account. Database triggers enforce that and name the other player in `details`.
+ */
+function accountLinkConflict(
+  error: { message: string; details?: string | null },
+  rsn: string
+): AppError | null {
+  if (error.message.includes("SIDE_ACCOUNT_IS_A_MAIN")) {
+    return new AppError(
+      `"${error.details || rsn}" is another player's main account in this bingo, so it cannot be linked as a side account`,
+      409,
+      "SIDE_ACCOUNT_IS_A_MAIN"
+    );
+  }
+  if (error.message.includes("MAIN_IS_A_SIDE_ACCOUNT")) {
+    return mainIsSideAccount(rsn, error.details || "another player");
+  }
+  if (error.message.includes("SIDE_ACCOUNT_IS_LINKED")) {
+    return new AppError(
+      `"${rsn}" is already linked as a side account of ${error.details || "another player"} in this bingo. An admin has to remove that link before another player can use it`,
+      409,
+      "SIDE_ACCOUNT_IS_LINKED"
+    );
+  }
+  if (error.message.includes("MAIN_IS_REGISTERED")) {
+    return new AppError(
+      `"${rsn}" is already linked to the player ${error.details || rsn} in this bingo. An admin has to remove that player before it can join again`,
+      409,
+      "MAIN_IS_REGISTERED"
+    );
+  }
+  return null;
+}
+
+function mainIsSideAccount(rsn: string, owner: string): AppError {
+  return new AppError(
+    `"${rsn}" is already linked as a side account of ${owner} in this bingo. An admin has to remove that link before it can join as its own player`,
+    409,
+    "MAIN_IS_A_SIDE_ACCOUNT"
+  );
+}
+
+/**
+ * Refuses a name that is a side account in this bingo. registerBingoPlayer
+ * refuses it too, but onboarding saves the account link before it registers.
+ */
+export async function assertNotSideAccount(
+  bingoId: string,
+  rsn: string
+): Promise<void> {
+  const { data, error } = await getDb()
+    .from("bingo_player_side_accounts")
+    .select("rsn, bingo_players!inner(rsn, bingo_id)")
+    .eq("bingo_players.bingo_id", bingoId);
+  if (error) throw new Error(`Failed to check side accounts: ${error.message}`);
+  // PostgREST returns one object here; the generated types say array.
+  const links = (data ?? []) as unknown as Array<{
+    rsn: string;
+    bingo_players: { rsn: string };
+  }>;
+  const key = sideAccountKey(rsn);
+  const held = links.find((link) => sideAccountKey(link.rsn) === key);
+  if (held) throw mainIsSideAccount(rsn, held.bingo_players.rsn);
+}
+
+/**
  * Register a player to a bingo. Returns the existing row if already registered.
  */
 export async function registerBingoPlayer(
@@ -59,7 +127,7 @@ export async function registerBingoPlayer(
     );
 
   if (insertError)
-    throw new Error(
+    throw accountLinkConflict(insertError, rsn) ?? new Error(
       `Failed to register player "${rsn}": ${insertError.message}`
     );
 
@@ -110,6 +178,21 @@ export async function getBingoPlayer(
 }
 
 /**
+ * Get a player by name in any spelling the hiscores treat as the same account.
+ * An exact match wins, because older bingos can hold two spellings.
+ */
+export async function findBingoPlayerByName(
+  bingoId: string,
+  rsn: string
+): Promise<BingoPlayer | null> {
+  const exact = await getBingoPlayer(bingoId, rsn);
+  if (exact) return exact;
+  const key = sideAccountKey(rsn);
+  const players = await getBingoPlayers(bingoId);
+  return players.find((player) => sideAccountKey(player.rsn) === key) ?? null;
+}
+
+/**
  * Resolves "which bingo_players row is ME" for a logged-in user — used by
  * GET /api/bingo/board and GET /api/bingo/my-team-data to find the caller's
  * own team. Two sources, in priority order:
@@ -143,9 +226,7 @@ export async function resolveMyBingoPlayer(
 ): Promise<BingoPlayer | null> {
   const claim = await findRsnClaimByUser(userId);
   if (claim) {
-    // getBingoPlayer's plain .eq() is case-insensitive on its own since
-    // rsn became citext (20260910000000) — no ILIKE workaround needed.
-    const claimed = await getBingoPlayer(bingoId, claim.rsn);
+    const claimed = await findBingoPlayerByName(bingoId, claim.rsn);
     if (claimed) return claimed;
     // Claimed an RSN, but it isn't (yet) in THIS bingo's player pool —
     // fall through to the registered_by fallback rather than returning
@@ -195,7 +276,60 @@ export async function removeBingoPlayer(
 }
 
 /**
- * Update a player's team assignment.
+ * Returns the first of `teamIds` that is not a team of `bingoId`, or null when
+ * all belong. bingo_players.team_id only references bingo_teams(id), so the
+ * database would accept a team from a different bingo.
+ */
+export async function findTeamOutsideBingo(
+  bingoId: string,
+  teamIds: string[]
+): Promise<string | null> {
+  if (!teamIds.length) return null;
+  const db = getDb();
+  const { data, error } = await db
+    .from("bingo_teams")
+    .select("id")
+    .eq("bingo_id", bingoId)
+    .in("id", teamIds);
+  if (error) throw new Error(`Failed to check teams: ${error.message}`);
+  const owned = new Set((data ?? []).map((t) => t.id as string));
+  return teamIds.find((id) => !owned.has(id)) ?? null;
+}
+
+/**
+ * Returns the captains that `assignments` would take off the team they
+ * captain, by the name they were submitted under. RSNs compare without case
+ * because the column is citext.
+ */
+export async function findDisplacedCaptains(
+  bingoId: string,
+  assignments: Array<{ rsn: string; teamId: string | null }>
+): Promise<string[]> {
+  const db = getDb();
+  const { data, error } = await db
+    .from("bingo_players")
+    .select("rsn, captain_team_id")
+    .eq("bingo_id", bingoId)
+    .not("captain_team_id", "is", null);
+  if (error) throw new Error(`Failed to check captains: ${error.message}`);
+  const captainTeams = new Map(
+    (data ?? []).map((row) => [
+      String(row.rsn).toLowerCase(),
+      String(row.captain_team_id),
+    ])
+  );
+  return assignments
+    .filter(({ rsn, teamId }) => {
+      const captainTeam = captainTeams.get(rsn.toLowerCase());
+      return captainTeam !== undefined && captainTeam !== teamId;
+    })
+    .map(({ rsn }) => rsn);
+}
+
+/**
+ * Update a player's team assignment. Refuses to take a captain off the team
+ * they captain. The check is part of the UPDATE, so a captain set at the same
+ * moment by another admin cannot slip past it.
  */
 export async function updatePlayerTeam(
   bingoId: string,
@@ -208,18 +342,31 @@ export async function updatePlayerTeam(
     .update({ team_id: teamId })
     .eq("bingo_id", bingoId)
     .eq("rsn", rsn)
+    .or(
+      teamId
+        ? `captain_team_id.is.null,captain_team_id.eq.${teamId}`
+        : "captain_team_id.is.null"
+    )
     .select()
-    .single();
+    .maybeSingle();
 
-  if (error || !data)
-    throw new Error(`Failed to update team for "${rsn}": ${error?.message}`);
-  return data as BingoPlayer;
+  if (error)
+    throw new Error(`Failed to update team for "${rsn}": ${error.message}`);
+  if (data) return data as BingoPlayer;
+  if (await getBingoPlayer(bingoId, rsn)) {
+    throw new AppError(
+      `"${rsn}" captains another team. Change their captain setting first.`,
+      409
+    );
+  }
+  throw new Error(`Failed to update team for "${rsn}": player not found`);
 }
 
 /**
  * Set or clear a player's team captain role. Only one captain per team per bingo.
  * Delegates to the set_team_captain RPC, which atomically clears the team's
- * existing captain and sets the new one (avoiding the clear-then-set race).
+ * existing captain, sets the new one and moves them onto that team (avoiding
+ * the clear-then-set race).
  */
 export async function updatePlayerCaptain(
   bingoId: string,
@@ -287,14 +434,17 @@ export async function updatePlayerRsn(
 }
 
 /**
- * Reset all player team assignments for a bingo (set team_id = NULL).
+ * Take every player off their team, except captains. A captain belongs to the
+ * team they captain, so clearing only team_id would leave the board showing
+ * them on a team that scores nothing for them.
  */
 export async function resetPlayerTeams(bingoId: string): Promise<void> {
   const db = getDb();
   const { error } = await db
     .from("bingo_players")
     .update({ team_id: null })
-    .eq("bingo_id", bingoId);
+    .eq("bingo_id", bingoId)
+    .is("captain_team_id", null);
 
   if (error) throw new Error(`Failed to reset teams: ${error.message}`);
 }
@@ -339,11 +489,17 @@ export async function savePlayerSnapshot(
     p_side_account_id: sideAccountId ?? null,
     p_skills: data.skills,
     p_activities: data.activities,
-    p_taken_at: new Date().toISOString(),
+    // The fetch time, not the save time: cached hiscores can be minutes old,
+    // and the database refuses to replace a newer score with an older one.
+    p_taken_at: data.updatedAt.toISOString(),
   });
 
   if (error || !saved)
-    throw new Error(`Failed to save ${type} snapshot: ${error?.message}`);
+    throw new Error(
+      `Failed to save ${type} snapshot: ${
+        error?.message ?? "the scores of this bingo are final"
+      }`
+    );
   return saved as PlayerSnapshot;
 }
 
@@ -475,6 +631,100 @@ export async function getSideAccounts(
 }
 
 /**
+ * Wise Old Man treats spaces, underscores and hyphens in a name as the same
+ * character. Hyphens are folded here and not in normalizeRsn, because that
+ * function builds the keys already stored in rsn_claims.
+ */
+function sideAccountKey(rsn: string): string {
+  return normalizeRsn(canonicalizeRsn(rsn.replace(/-/g, " ")));
+}
+
+/**
+ * Why a new side account would double count, or null when it is fine.
+ * Deltas from a player's main and side accounts are summed, so a side
+ * account that is the main under another spelling, or a respelling of an
+ * existing side account, counts the same gains twice. An exact repeat of an
+ * existing side account is allowed: addSideAccount treats that as a no-op.
+ */
+export async function findDuplicateSideAccountReason(
+  playerId: string,
+  rsn: string
+): Promise<string | null> {
+  const db = getDb();
+  const [player, sideAccounts] = await Promise.all([
+    db.from("bingo_players").select("rsn").eq("id", playerId).single(),
+    getSideAccounts(playerId),
+  ]);
+  if (player.error || !player.data)
+    throw new Error(`Failed to load player ${playerId}: ${player.error?.message}`);
+
+  if (sideAccounts.some((a) => a.rsn === rsn)) return null;
+
+  const key = sideAccountKey(rsn);
+  if (sideAccountKey(player.data.rsn as string) === key) {
+    return `"${rsn}" is this player's main account; its gains already count`;
+  }
+  const respelled = sideAccounts.find((a) => sideAccountKey(a.rsn) === key);
+  if (respelled) {
+    return `"${respelled.rsn}" is already tracked as a side account for this player`;
+  }
+  return null;
+}
+
+/**
+ * Why renaming a main account or side account to `newRsn` would double count,
+ * or null when it is fine. Unlike a manual add, an exact match with another
+ * account is a collision here: addSideAccount can no-op on a repeat, but a
+ * rename cannot merge two rows. The account being renamed is left out of the
+ * comparison, so a respelling of its own name still goes through.
+ */
+export async function findRenameCollisionReason(
+  target: { kind: "player" | "side_account"; id: string },
+  newRsn: string
+): Promise<string | null> {
+  const db = getDb();
+  let playerId = target.id;
+  if (target.kind === "side_account") {
+    const { data, error } = await db
+      .from("bingo_player_side_accounts")
+      .select("player_id")
+      .eq("id", target.id)
+      .single();
+    if (error || !data)
+      throw new Error(
+        `Failed to load side account ${target.id}: ${error?.message}`
+      );
+    playerId = (data as { player_id: string }).player_id;
+  }
+
+  const [player, sideAccounts] = await Promise.all([
+    db.from("bingo_players").select("rsn").eq("id", playerId).single(),
+    getSideAccounts(playerId),
+  ]);
+  if (player.error || !player.data)
+    throw new Error(
+      `Failed to load player ${playerId}: ${player.error?.message}`
+    );
+
+  const key = sideAccountKey(newRsn);
+  if (
+    target.kind === "side_account" &&
+    sideAccountKey(player.data.rsn as string) === key
+  ) {
+    return `"${newRsn}" is this player's main account; its gains already count`;
+  }
+  const clash = sideAccounts.find(
+    (a) =>
+      !(target.kind === "side_account" && a.id === target.id) &&
+      sideAccountKey(a.rsn) === key
+  );
+  if (clash) {
+    return `"${clash.rsn}" is already tracked as a side account for this player`;
+  }
+  return null;
+}
+
+/**
  * Add a side account to a player. Returns the existing row if the RSN is already tracked.
  */
 export async function addSideAccount(
@@ -502,7 +752,7 @@ export async function addSideAccount(
     );
 
   if (insertError)
-    throw new Error(
+    throw accountLinkConflict(insertError, rsn) ?? new Error(
       `Failed to add side account "${rsn}": ${insertError.message}`
     );
 
@@ -547,14 +797,25 @@ export async function updateSideAccountRsn(
 /**
  * Remove a side account by its ID.
  */
-export async function removeSideAccount(sideAccountId: string): Promise<void> {
+export async function removeSideAccount(
+  playerId: string,
+  sideAccountId: string
+): Promise<boolean> {
+  // Scoped to the owning player so an id from another player's roster entry
+  // cannot be deleted through this player's URL. A malformed id matches
+  // nothing instead of failing the uuid cast.
+  if (!z.guid().safeParse(sideAccountId).success) return false;
+
   const db = getDb();
-  const { error } = await db
+  const { data, error } = await db
     .from("bingo_player_side_accounts")
     .delete()
-    .eq("id", sideAccountId);
+    .eq("id", sideAccountId)
+    .eq("player_id", playerId)
+    .select("id");
 
   if (error) throw new Error(`Failed to remove side account: ${error.message}`);
+  return (data?.length ?? 0) > 0;
 }
 
 /**
@@ -589,6 +850,29 @@ export async function getAllSideAccounts(
     result[row.player_id].push(row);
   }
   return result;
+}
+
+/** Main accounts in a bingo that have no starting score. */
+export async function getPlayersMissingStartSnapshot(
+  bingoId: string
+): Promise<BingoPlayer[]> {
+  const players = await getBingoPlayers(bingoId);
+  if (!players.length) return [];
+
+  const { data, error } = await getDb()
+    .from("bingo_player_hiscores")
+    .select("player_id")
+    .in(
+      "player_id",
+      players.map((p) => p.id)
+    )
+    .is("side_account_id", null)
+    .eq("type", "start");
+  if (error)
+    throw new Error(`Failed to check player snapshots: ${error.message}`);
+
+  const haveStart = new Set((data ?? []).map((row) => row.player_id));
+  return players.filter((p) => !haveStart.has(p.id));
 }
 
 /**

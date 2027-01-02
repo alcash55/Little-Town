@@ -12,9 +12,9 @@
  * migration is confirmed.
  *
  * `bingo_player_side_accounts.rsn` stays plain `TEXT` (its own, separate
- * `UNIQUE (player_id, rsn)`) — the coexistence tests below prove that
- * boundary holds too: a citext primary column and a text side-account column
- * living side by side, each keeping its own comparison semantics.
+ * `UNIQUE (player_id, rsn)`), so two spellings can sit under one player. The
+ * account link triggers are what stop a name from being one player's main and
+ * another player's side account.
  */
 import { describe, test, expect, afterAll } from "bun:test";
 
@@ -119,24 +119,21 @@ describe.skipIf(!stack.reachable)(
       expect(count).toBe(2);
     });
 
-    test("primary/side-account coexistence: a side account can carry the exact same rsn string as an unrelated primary player, no cross-table collision", async () => {
+    test("a side account cannot carry another player's main name, in any casing", async () => {
       const sharedRsn = `Shared${uniqueSuffix()}`;
-      const primaryOwner = await registerBingoPlayer(bingo.id, sharedRsn);
+      await registerBingoPlayer(bingo.id, sharedRsn);
       const otherPlayer = await registerBingoPlayer(
         bingo.id,
         `Other${uniqueSuffix()}`
       );
 
-      // bingo_players and bingo_player_side_accounts have independent unique
-      // constraints (bingo_id, rsn) vs (player_id, rsn) — a side account is
-      // free to reuse an rsn string that already exists as someone else's
-      // primary account, since the two tables never compare against each
-      // other.
-      const sideAccount = await addSideAccount(otherPlayer.id, sharedRsn);
-      expect(sideAccount.rsn).toBe(sharedRsn);
-      expect((await getBingoPlayer(bingo.id, sharedRsn))?.id).toBe(
-        primaryOwner.id
-      );
+      // The unique constraints of the two tables never compare names with each
+      // other. The refusal comes from the account link trigger.
+      for (const rsn of [sharedRsn, sharedRsn.toUpperCase()]) {
+        await expect(addSideAccount(otherPlayer.id, rsn)).rejects.toMatchObject(
+          { statusCode: 409 }
+        );
+      }
     });
   }
 );

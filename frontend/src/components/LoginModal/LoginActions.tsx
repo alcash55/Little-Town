@@ -1,4 +1,5 @@
 import { Box, Button, CircularProgress } from '@mui/material';
+import { busyButtonProps } from '../../utils/formA11y';
 
 interface LoginActionsProps {
   isSubmitting: boolean;
@@ -14,18 +15,9 @@ export function LoginActions({ isSubmitting, onCancel }: LoginActionsProps): Rea
       <Button
         type="submit"
         variant="contained"
-        disabled={isSubmitting}
-        startIcon={
-          isSubmitting ? (
-            <CircularProgress size={16} sx={{ color: 'rgba(255,255,255,0.7)' }} />
-          ) : null
-        }
-        sx={{
-          bgcolor: (theme) => theme.palette.primary.main,
-          color: 'white',
-          minWidth: 90,
-          '&:hover': { bgcolor: '#2e2e2e' },
-        }}
+        {...busyButtonProps(isSubmitting)}
+        startIcon={isSubmitting ? <CircularProgress size={16} color="inherit" /> : null}
+        sx={{ minWidth: 90 }}
       >
         {isSubmitting ? 'Logging in…' : 'Login'}
       </Button>
